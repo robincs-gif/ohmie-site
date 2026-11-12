@@ -197,7 +197,7 @@
   if (!els.length || !root.classList.contains('scenes')) return;
   /* A changed file gets a new name: a copy of the page cached before the change still finds the file it was written
      for under the old one. */
-  var FILE = 'assets/rive/ohmie-site-2026-11-11b.riv';
+  var FILE = 'assets/rive/ohmie-site-2026-11-11c.riv';
 
   var scenes = els.map(function (el) {
     var sc = { el: el, canvas: el.querySelector('canvas'), artboard: el.getAttribute('data-artboard'),
