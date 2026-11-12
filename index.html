@@ -35,7 +35,7 @@
 
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/nunito-latin-var.woff2" crossorigin>
 
-  <link rel="stylesheet" href="styles.css?v=20261111d">
+  <link rel="stylesheet" href="styles.css?v=20261111e">
 
   <!-- PostHog analytics — cookieless: memory-only persistence (no cookies or
        localStorage), no autocapture, no session recording. Pageviews, pageleaves,
@@ -221,8 +221,10 @@
   <!-- No prices and no trial length are printed on the page; spots that could hold one carry data-price as a marker. -->
   <div class="wrap plans" id="plans">
     <div class="plan-art">
-      <div class="scene scene-grow" data-artboard="Ohmie Turn and Idle" data-replay="Turn" data-start="view">
-        <img src="assets/scene-turn.webp" alt="Ohmie, smiling" width="1200" height="1200" loading="lazy" decoding="async">
+      <!-- Ohmie from the app's own file: he powers up, points at the button, gives a wink, looks around, and again -->
+      <div class="scene scene-band" data-src="assets/rive/ohmie.riv?v=20261009e" data-artboard="Ohmie" data-machine="Ohmie" data-start="view"
+           data-round="7.4" data-steps="0 poweredUp, 2.1 point, 2.8 talking on, 3.7 talking off, 3.8 encourage, 4.9 lookAround, 6.6 charged">
+        <img src="assets/scene-band.webp" alt="Ohmie, smiling, points toward the Try for free button" width="880" height="1040" loading="lazy" decoding="async">
         <canvas aria-hidden="true"></canvas>
       </div>
     </div>
@@ -405,6 +407,6 @@
   <p class="footer-copyright">© 2026 Ohmie LLC. All rights reserved.</p>
 </footer>
 
-<script src="script.js?v=20261111d" defer onerror="document.documentElement.classList.remove('js','scenes')"></script>
+<script src="script.js?v=20261111e" defer onerror="document.documentElement.classList.remove('js','scenes')"></script>
 </body>
 </html>

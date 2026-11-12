@@ -163,6 +163,9 @@ html.js .header-cta-auto.is-visible { visibility: visible; }
    Ohmie, and this brings him up to the size of the box. Scenes never take pointer events. */
 .scene { position: relative; width: 100%; height: 100%; pointer-events: none; }
 .scene-grow { position: absolute; inset: -17.5%; width: auto; height: auto; }
+/* the dark band's Ohmie fills his own tall artboard: a little over the box brings him to the others' size and leaves
+   room for the flames over his head */
+.scene-band { position: absolute; inset: -8.5%; width: auto; height: auto; }
 .scene > img, .scene > canvas, .scene > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .scene > img, .scene > video { object-fit: contain; }
 .scene > canvas, .scene > video { visibility: hidden; }

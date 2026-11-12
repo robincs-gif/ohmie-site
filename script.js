@@ -176,6 +176,11 @@
              and then loops, or data-replay, a timeline that is started again each time it ends (one that loops
              by itself simply loops), with data-loop, if given, as a second timeline that keeps playing on top.
              Either way Ohmie never stands still.
+             A scene can also bring its own file (data-src) and a script of moves: data-steps lists, by the
+             second, the triggers and switches of the file's view model to set off, over a round of data-round
+             seconds that repeats (the dark band: Ohmie from the app's own file powers up, points, winks, looks
+             around). The script runs on the page's animation frames, only while the scene plays, so the moves
+             stay in step with the file's state machine.
      scroll  it follows the scroll bar: data-scrub names the timeline moved by the scene's place on the screen,
              from its top entering to its bottom leaving (eased, about 0.4 s to settle, and back again on the way
              up), data-loop the one that keeps playing on top
@@ -196,6 +201,13 @@
                scrub: el.getAttribute('data-scrub'), loop: el.getAttribute('data-loop'),
                r: null, video: null, made: false, loaded: false, started: false, inView: false, p: 0, len: 0 };
     sc.scrolled = sc.start === 'scroll';
+    sc.src = el.getAttribute('data-src');
+    sc.round = parseFloat(el.getAttribute('data-round')) || 0;
+    sc.steps = (el.getAttribute('data-steps') || '').split(',').map(function (s) {
+      var p = s.trim().split(/\s+/);
+      return p.length > 1 ? { at: parseFloat(p[0]), name: p[1], value: p[2] } : null;
+    }).filter(Boolean);
+    sc.clock = 0; sc.next = 0; sc.vmi = null;
     /* the timelines this script plays by name: a scroll scene's loop, or a replayed timeline with its loop on top */
     sc.names = sc.scrolled ? [sc.loop] : (sc.replay ? [sc.replay, sc.loop] : []);
     sc.names = sc.names.filter(Boolean);
@@ -229,8 +241,36 @@
     if (target) target.style.visibility = 'visible';
   }
 
+  /* A scene with its own file: its state machine, bound to the file's view model so the script can set off its moves.
+     If the runtime or the shared file did not load, the page is on its stills, and so is this scene. */
+  function makeOwn(sc) {
+    if (fileState !== 'ready') { still(sc); return; }
+    try {
+      sc.r = new rive.Rive({
+        src: sc.src, canvas: sc.canvas, artboard: sc.artboard, stateMachine: sc.machine, autoplay: false, autoBind: true,
+        layout: new rive.Layout({ fit: rive.Fit.Contain, alignment: rive.Alignment.Center }),
+        onLoad: function () {
+          sc.r.resizeDrawingSurfaceToCanvas();
+          sc.vmi = sc.r.viewModelInstance;
+          if (sc.steps.length && !sc.vmi) { sc.r = null; still(sc); return; }
+          sc.loaded = true;
+          sync(sc);
+        },
+        onLoadError: function () { sc.r = null; still(sc); }
+      });
+    } catch (e) { sc.r = null; still(sc); }
+  }
+  /* Set off one step of a scene's script: a trigger, or a switch turned on or off. */
+  function fire(sc, step) {
+    try {
+      if (step.value) { var b = sc.vmi.boolean(step.name); if (b) b.value = step.value === 'on'; }
+      else { var g = sc.vmi.trigger(step.name); if (g) g.trigger(); }
+    } catch (e) {}
+  }
+
   function make(sc) {
     whenFile(function () {
+      if (sc.src) { makeOwn(sc); return; }
       var ok = fileState === 'ready' && lengthOf(sc.artboard, sc.scrolled ? sc.scrub : sc.replay) > 0;
       if (!ok) { if (!standin(sc)) still(sc); return; }
       if (sc.scrolled) sc.len = lengthOf(sc.artboard, sc.scrub);
@@ -263,7 +303,7 @@
     if (sc.video) { syncStandin(sc, run); return; }
     var what = sc.names.length ? sc.names : sc.machine;
     if (what) { if (run) sc.r.play(what); else sc.r.pause(what); }
-    if (run && sc.scrolled) wake();
+    if (run && (sc.scrolled || sc.steps.length)) wake();
   }
 
   /* ---- the scroll scenes: 0 to 1 from where the scene sits on the screen, eased ---- */
@@ -274,9 +314,18 @@
   var ticking = false, last = 0;
   function wake() { if (!ticking) { ticking = true; last = 0; requestAnimationFrame(tick); } }
   function tick(now) {
-    var dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
+    var raw = (now - (last || now)) / 1000, dt = Math.min(0.1, raw); last = now;
     var k = 1 - Math.exp(-dt / 0.13), busy = false;
     scenes.forEach(function (sc) {
+      if (sc.steps.length) {
+        /* a scripted scene: its clock moves only while it plays, a quarter second at most per frame */
+        if (!sc.loaded || !sc.started || !sc.inView || document.hidden || !sc.r.isPlaying) return;
+        busy = true;
+        sc.clock += Math.min(raw, 0.25);
+        if (sc.clock >= sc.round) { sc.clock -= sc.round; sc.next = 0; }
+        while (sc.next < sc.steps.length && sc.steps[sc.next].at <= sc.clock) fire(sc, sc.steps[sc.next++]);
+        return;
+      }
       if (!sc.scrolled || !sc.loaded || !sc.inView || document.hidden) return;
       busy = true;
       var target = progressOf(sc), was = sc.p;
@@ -359,7 +408,7 @@
     if ('ResizeObserver' in window) new ResizeObserver(function () { if (sc.r && sc.loaded) sc.r.resizeDrawingSurfaceToCanvas(); }).observe(sc.el);
   });
   document.addEventListener('visibilitychange', function () { scenes.forEach(sync); });
-  window.addEventListener('scroll', function () { if (!ticking && scenes.some(function (sc) { return sc.scrolled && sc.inView && sc.loaded; })) wake(); }, { passive: true });
+  window.addEventListener('scroll', function () { if (!ticking && scenes.some(function (sc) { return (sc.scrolled || sc.steps.length) && sc.inView && sc.loaded; })) wake(); }, { passive: true });
 
   /* ---- loading: the runtime, then the file ---- */
   function fail() { settle('failed'); }
