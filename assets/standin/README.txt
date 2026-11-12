@@ -1,4 +1,4 @@
-Clips that stand in for three of Ohmie's scenes on the home page (reading, the walk, the ending) until the
-Rive file (assets/rive/ohmie-site.riv) holds them. index.html marks each with data-standin; script.js block 5
-plays them. When the Rive file has those scenes, this folder, the <video data-standin> elements and the
-stand-in parts of script.js and styles.css are removed together.
+Clips that stood in for three of Ohmie's scenes on the home page (reading, the walk, the ending) until the Rive
+file held them. Since 2026-11-11 the page plays those scenes from assets/rive/ohmie-site-2026-11-11b.riv and
+nothing refers to this folder. It stays for now, with assets/rive/ohmie-site.riv, so a copy of the page that was
+opened or cached before that change still finds its files. Both can be deleted from 2026-11-13 on.

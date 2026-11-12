@@ -170,7 +170,10 @@
    Every .scene[data-artboard] is one artboard of the Rive file drawn into the scene's canvas. With scenes on
    (html.scenes) a scene's box is empty until it starts and then plays itself in (.is-live); its still picture is
    what shows instead without scripts, under reduced motion, if the runtime or the file fails, or if the file
-   lacks that artboard (.is-still). data-start says what starts a scene:
+   lacks that artboard (.is-still). data-fit says how the artboard sits in its canvas: all of it shows unless it is
+   "cover" (the canvas is filled, and what falls outside is cut: the walk) or "height" (the artboard is as tall as
+   the canvas, so on a wide screen what the scene draws past the artboard's sides shows too: the ending's wave).
+   data-start says what starts a scene:
      load    the hero: with the page, at the moment its phone squashes (styles.css html.rv-burst)
      view    a third of it on screen. What plays is either data-machine, a state machine that runs an intro once
              and then loops, or data-replay, a timeline that is started again each time it ends (one that loops
@@ -192,14 +195,16 @@
   var root = document.documentElement;
   var els = Array.prototype.slice.call(document.querySelectorAll('.scene[data-artboard]'));
   if (!els.length || !root.classList.contains('scenes')) return;
-  var FILE = 'assets/rive/ohmie-site.riv?v=20261111';
+  /* A changed file gets a new name: a copy of the page cached before the change still finds the file it was written
+     for under the old one. */
+  var FILE = 'assets/rive/ohmie-site-2026-11-11b.riv';
 
   var scenes = els.map(function (el) {
     var sc = { el: el, canvas: el.querySelector('canvas'), artboard: el.getAttribute('data-artboard'),
                machine: el.getAttribute('data-machine'), replay: el.getAttribute('data-replay'),
-               start: el.getAttribute('data-start') || 'view',
+               start: el.getAttribute('data-start') || 'view', fit: el.getAttribute('data-fit'),
                scrub: el.getAttribute('data-scrub'), loop: el.getAttribute('data-loop'),
-               r: null, video: null, made: false, loaded: false, started: false, inView: false, p: 0, len: 0 };
+               r: null, made: false, loaded: false, started: false, inView: false, p: 0, len: 0 };
     sc.scrolled = sc.start === 'scroll';
     sc.src = el.getAttribute('data-src');
     sc.round = parseFloat(el.getAttribute('data-round')) || 0;
@@ -240,6 +245,10 @@
     var hide = sc.el.getAttribute('data-hide'), target = hide && document.querySelector(hide);
     if (target) target.style.visibility = 'visible';
   }
+  function layoutOf(sc) {
+    var fit = sc.fit === 'cover' ? rive.Fit.Cover : sc.fit === 'height' ? rive.Fit.FitHeight : rive.Fit.Contain;
+    return new rive.Layout({ fit: fit, alignment: rive.Alignment.Center });
+  }
 
   /* A scene with its own file: its state machine, bound to the file's view model so the script can set off its moves.
      If the runtime or the shared file did not load, the page is on its stills, and so is this scene. */
@@ -248,7 +257,7 @@
     try {
       sc.r = new rive.Rive({
         src: sc.src, canvas: sc.canvas, artboard: sc.artboard, stateMachine: sc.machine, autoplay: false, autoBind: true,
-        layout: new rive.Layout({ fit: rive.Fit.Contain, alignment: rive.Alignment.Center }),
+        layout: layoutOf(sc),
         onLoad: function () {
           sc.r.resizeDrawingSurfaceToCanvas();
           sc.vmi = sc.r.viewModelInstance;
@@ -272,14 +281,14 @@
     whenFile(function () {
       if (sc.src) { makeOwn(sc); return; }
       var ok = fileState === 'ready' && lengthOf(sc.artboard, sc.scrolled ? sc.scrub : sc.replay) > 0;
-      if (!ok) { if (!standin(sc)) still(sc); return; }
+      if (!ok) { still(sc); return; }
       if (sc.scrolled) sc.len = lengthOf(sc.artboard, sc.scrub);
       try {
         sc.r = new rive.Rive({
           riveFile: file, canvas: sc.canvas, artboard: sc.artboard, autoplay: false,
           stateMachine: sc.names.length ? undefined : sc.machine,
           animations: sc.names.length ? (sc.scrolled ? [sc.scrub] : []).concat(sc.names) : undefined,
-          layout: new rive.Layout({ fit: rive.Fit.Contain, alignment: rive.Alignment.Center }),
+          layout: layoutOf(sc),
           onLoad: function () {
             sc.r.resizeDrawingSurfaceToCanvas();
             sc.loaded = true;
@@ -289,9 +298,9 @@
             if (sc.replay) sc.r.on(rive.EventType.Stop, function () { sync(sc); });
             sync(sc);
           },
-          onLoadError: function () { sc.r = null; if (!standin(sc)) still(sc); }
+          onLoadError: function () { sc.r = null; still(sc); }
         });
-      } catch (e) { sc.r = null; if (!standin(sc)) still(sc); }
+      } catch (e) { sc.r = null; still(sc); }
     });
   }
 
@@ -299,8 +308,7 @@
   function sync(sc) {
     if (!sc.loaded) return;
     var run = sc.inView && !document.hidden && sc.started;
-    if (run) sc.el.classList.add(sc.video ? 'is-standin' : 'is-live');
-    if (sc.video) { syncStandin(sc, run); return; }
+    if (run) sc.el.classList.add('is-live');
     var what = sc.names.length ? sc.names : sc.machine;
     if (what) { if (run) sc.r.play(what); else sc.r.pause(what); }
     if (run && (sc.scrolled || sc.steps.length)) wake();
@@ -331,55 +339,19 @@
       var target = progressOf(sc), was = sc.p;
       sc.p += (target - sc.p) * k;
       if (Math.abs(target - sc.p) < 0.0005) sc.p = target;
-      if (sc.video) scrubStandin(sc);
-      else if (sc.p !== was) sc.r.scrub(sc.scrub, sc.p * sc.len);
+      if (sc.p !== was) sc.r.scrub(sc.scrub, sc.p * sc.len);
     });
     if (busy) requestAnimationFrame(tick); else ticking = false;
   }
 
-  /* ---- clips that stand in (assets/standin/) ----
-     A scene whose artboard the file does not hold yet plays its <video data-standin> instead, started and driven the
-     same way. A "view" scene's clip plays while it is on screen: a clip marked loop simply loops; one with
-     data-loop-from plays its opening once and then everything after that many seconds on a loop. A "scroll" scene's
-     clip is moved to the moment that matches the scene's place, over its first data-scrub-end seconds. If the
-     browser will not play a clip (an iPhone in Low Power Mode), the scene's still picture shows instead.
-     This part, the calls to it above, and the <video data-standin> elements go when the file holds those scenes. */
-  function standin(sc) {
-    var v = sc.el.querySelector('video[data-standin]');
-    if (!v) return false;
-    sc.video = v;
-    sc.scrubEnd = parseFloat(v.getAttribute('data-scrub-end')) || 0;
-    var src = v.querySelector('source');
-    if (src && window.fetch) {   /* held in memory, so it can be moved to any moment whatever the server */
-      fetch(src.src).then(function (res) { return res.blob(); }).then(function (blob) { v.src = URL.createObjectURL(blob); v.load(); sync(sc); }).catch(function () {});
-    } else { v.preload = 'auto'; v.load(); }
-    var loopFrom = parseFloat(v.getAttribute('data-loop-from')) || 0;
-    if (!sc.scrolled && !v.loop) {
-      /* the opening plays once; from then on the clip goes back to data-loop-from each time it reaches its end */
-      v.addEventListener('timeupdate', function () { if (v.duration && v.currentTime > v.duration - 0.06 && !v.paused) v.currentTime = loopFrom; });
-      v.addEventListener('ended', function () {
-        if (!sc.inView || document.hidden) return;
-        v.currentTime = loopFrom;
-        var p = v.play(); if (p && p.catch) p.catch(function () {});
-      });
-    }
-    sc.loaded = true;
-    if (sc.scrolled) { sc.started = true; sc.p = progressOf(sc); }
-    sync(sc);
-    return true;
-  }
-  function syncStandin(sc, run) {
-    if (sc.scrolled) { if (run) wake(); else sc.video.pause(); return; }
-    if (!run) { sc.video.pause(); return; }
-    var p = sc.video.play();
-    if (p && p.catch) p.catch(function (err) {
-      /* refused, not merely interrupted by a pause: the still takes the clip's place */
-      if (err && err.name === 'NotAllowedError') { sc.el.classList.remove('is-standin'); sc.el.classList.add('is-still'); sc.video = null; sc.loaded = false; }
-    });
-  }
-  function scrubStandin(sc) {
-    var v = sc.video, t = sc.p * sc.scrubEnd;
-    if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - t) > 0.016) v.currentTime = t;
+  /* The drawing surface follows the scene's box. Giving a canvas a new size empties it, and the runtime draws again
+     at once only when no frame is waiting, which a playing scene always has: so the waiting frame is dropped first
+     and the scene is drawn into its new size before the browser paints. A window dragged wider or narrower never
+     shows a hole where a scene is. */
+  function refit(sc) {
+    sc.r.stopRendering();
+    sc.r.resizeDrawingSurfaceToCanvas();
+    sc.r.startRendering();
   }
 
   /* ---- watching ---- */
@@ -405,7 +377,7 @@
       };
       setTimeout(function () { sc.due = true; sc.burst(); }, Math.max(0, 1500 - performance.now()));
     }
-    if ('ResizeObserver' in window) new ResizeObserver(function () { if (sc.r && sc.loaded) sc.r.resizeDrawingSurfaceToCanvas(); }).observe(sc.el);
+    if ('ResizeObserver' in window) new ResizeObserver(function () { if (sc.r && sc.loaded) refit(sc); }).observe(sc.el);
   });
   document.addEventListener('visibilitychange', function () { scenes.forEach(sync); });
   window.addEventListener('scroll', function () { if (!ticking && scenes.some(function (sc) { return (sc.scrolled || sc.steps.length) && sc.inView && sc.loaded; })) wake(); }, { passive: true });
@@ -415,8 +387,9 @@
   function load() {
     if (typeof rive === 'undefined' || !rive.RiveFile) { fail(); return; }
     if (rive.RuntimeLoader) rive.RuntimeLoader.setWasmUrl('assets/vendor/rive/rive.wasm');
-    /* Some scenes play timelines by name: deprecated in the next major runtime, fine in the vendored one. */
-    if (rive.Rive) rive.Rive.suppressDeprecationWarnings = ['names-array', 'animation-names', 'animations-param'];
+    /* Some scenes play timelines by name, and the walk's is moved by hand to follow the scroll: both deprecated in
+       the next major runtime, fine in the vendored one. */
+    if (rive.Rive) rive.Rive.suppressDeprecationWarnings = ['names-array', 'animation-names', 'animations-param', 'scrub'];
     try {
       file = new rive.RiveFile({ src: FILE,
         onLoad: function () { low = file.getInstance(); settle(low ? 'ready' : 'failed'); },

@@ -158,7 +158,7 @@ html.js .header-cta-auto.is-visible { visibility: visible; }
 
 /* ---------- Ohmie's scenes (script.js block 5) ----------
    A scene is a still picture until its animation is ready: the canvas takes over once the Rive file has drawn into
-   it (.is-live). Without scripts, under reduced motion, or if the file lacks that artboard, the picture stays.
+   it (.is-live). Without scripts, under reduced motion, or if the runtime or the file fails, the picture stays.
    .scene-grow draws a scene larger than its box and centred on it: those artboards keep wide empty margins around
    Ohmie, and this brings him up to the size of the box. Scenes never take pointer events. */
 .scene { position: relative; width: 100%; height: 100%; pointer-events: none; }
@@ -166,21 +166,16 @@ html.js .header-cta-auto.is-visible { visibility: visible; }
 /* the dark band's Ohmie fills his own tall artboard: a little over the box brings him to the others' size and leaves
    room for the flames over his head */
 .scene-band { position: absolute; inset: -8.5%; width: auto; height: auto; }
-.scene > img, .scene > canvas, .scene > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.scene > img, .scene > video { object-fit: contain; }
-.scene > canvas, .scene > video { visibility: hidden; }
+/* the reading Ohmie flies in from above and beside his artboard: the canvas's top and left edges fade, so he comes
+   in out of the page instead of being cut by a line. Nothing of the seated scene reaches those edges. */
+.scene-reads > canvas { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%), linear-gradient(90deg, transparent 0, #000 10%); -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, transparent 0, #000 14%), linear-gradient(90deg, transparent 0, #000 10%); mask-composite: intersect; }
+.scene > img, .scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scene > img { object-fit: contain; }
+.scene > canvas { visibility: hidden; }
 .scene.is-live > canvas { visibility: visible; }
 /* scenes on: each box is empty until its scene plays itself in; the stills (and the hero's still Ohmie) are the fallback */
 html.scenes .scene > img, html.scenes .hero-mascot { visibility: hidden; }
 html.scenes .scene.is-still > img { visibility: visible; }
-
-/* Clips that stand in for the scenes the Rive file does not hold yet (assets/standin/). They are films with their
-   own backgrounds, so each gets what it needs to sit on the page. These rules go when the clips do. */
-.scene.is-standin > video { visibility: visible; }
-.scene-grow.is-standin > video { filter: url(#standin-cream); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 21%, #000 79%, transparent 100%), linear-gradient(180deg, transparent 0, #000 24%, #000 96.5%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0, #000 21%, #000 79%, transparent 100%), linear-gradient(180deg, transparent 0, #000 24%, #000 96.5%, transparent 100%); mask-composite: intersect; }
-.journey-scene:has([data-standin]) { background: #F6F2E6; }
-.final:has([data-standin]) { background: #FDFDFD; }
-.scene-ending:has([data-standin]) { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(to top, transparent 0, #000 22%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(to top, transparent 0, #000 22%); mask-composite: intersect; }
 
 /* ============ 1. hero: the first screen ============
    Ohmie and the phone on one side, the headline and the two buttons on the other. The band is as tall as the screen
@@ -290,11 +285,17 @@ html.motion .sky { opacity: var(--sky, 0); }
 .journey { padding-block: var(--s-16) 0; text-align: center; overflow: hidden; }
 .journey-head { display: flex; flex-direction: column; align-items: center; gap: var(--s-8); }
 .journey-head h2, .final-head h2 { font-size: clamp(2.25rem, 1.25rem + 4.3vw, 4rem); line-height: 1.12; letter-spacing: -0.02em; max-width: 13em; }
-.journey-scene { position: relative; height: 13.5rem; margin-top: var(--s-12); }
-.scene-wide > img, .scene-wide > video { object-fit: cover; }
+.journey-scene { --scene-h: 13.5rem; position: relative; height: var(--scene-h); margin-top: var(--s-12); }
+/* The walk covers its strip: a narrow screen shows the middle of the scene, and Ohmie crosses it. The strip is never
+   wider than five times its height, so a very wide screen cannot crop his feet. */
+.scene-wide { max-width: calc(5 * var(--scene-h)); margin-inline: auto; }
+.scene-wide > img { object-fit: cover; }
+/* A phone's strip shows about half of the scene. It starts just right of the resistor, which a centred strip would
+   cut in two at the edge of the screen: the scene keeps its full width (four times its height) and is moved left. */
+@media (max-width: 29.99rem) { .scene-wide { width: calc(4 * var(--scene-h)); max-width: none; margin-left: calc(-1.225 * var(--scene-h)); } }
 @media (min-width: 60rem) {
   .journey { padding-top: 8.75rem; }
-  .journey-scene { height: min(26.2vw, 24rem); margin-top: var(--s-16); }
+  .journey-scene { --scene-h: min(26.2vw, 24rem); margin-top: var(--s-16); }
 }
 
 /* ============ 5. the offer: a navy band, Ohmie on one side, the button on the other ============
@@ -381,18 +382,15 @@ html.motion .sky { opacity: var(--sky, 0); }
 }
 
 /* ============ 9. the ending: the headline, the badge, and Ohmie jumping out of the wave and sinking back ============
-   The wave's amber carries on to both edges of the screen behind the scene and straight into the footer. The two
-   side fills meet the scene's own wave at the height it has at each edge (it stands a little higher on the right). */
+   The scene is as wide as the screen: its own wave runs past both sides of the artboard and straight into the
+   footer, which is the wave's amber. The still picture is cut the same way: fitted to the height, its middle on show. */
 .everything, .final { background: #fff; }
 .final { padding-block: var(--s-16) 0; text-align: center; overflow: clip; }
 .final-head { display: flex; flex-direction: column; align-items: center; gap: var(--s-6); }
 .final-head h2 { color: var(--electric-display); }
 .final-head .fine-print { margin: 0; }
 .final-scene { position: relative; height: min(36rem, 90vw); margin-top: var(--s-6); }
-.final-scene::before, .final-scene::after { content: ""; position: absolute; bottom: 0; width: 50%; background: var(--amber); }
-.final-scene::before { left: 0; height: 30.2%; }
-.final-scene::after { right: 0; height: 33%; }
-.scene-ending { position: absolute; left: 50%; bottom: 0; translate: -50% 0; z-index: 1; width: auto; height: 100%; aspect-ratio: 720 / 576; }
+.scene-ending > img { object-fit: cover; object-position: 50% 100%; }
 
 /* ============ footer ============
    privacy.html: cream, a brand column and two link columns. The home page: the wave's amber and three link columns. */
