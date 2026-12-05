@@ -35,7 +35,7 @@
 
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/nunito-latin-var.woff2" crossorigin>
 
-  <link rel="stylesheet" href="styles.css?v=20261204a">
+  <link rel="stylesheet" href="styles.css?v=20261204b">
 
   <!-- PostHog analytics — cookieless: memory-only persistence (no cookies or
        localStorage), no autocapture, no session recording. Pageviews, pageleaves,
@@ -165,7 +165,7 @@
             <path d="M522 538h20M562 538h20M572 528v20" fill="none" stroke="#14213D" stroke-width="7" stroke-linecap="round"/>
             </g>
           </svg>
-          <img src="assets/scene-205-fixes.webp" alt="Ohmie, clapping, beside a simple circuit he has just fixed: a battery, a loop of wire and a lamp that is lit" width="1440" height="1440" loading="lazy" decoding="async">
+          <img src="assets/scene-205-fixes.webp" alt="Ohmie waves beside a simple circuit he has just fixed: a battery, a loop of wire and a lamp that is lit" width="1440" height="1440" loading="lazy" decoding="async">
           <canvas aria-hidden="true"></canvas>
         </div>
       </div>
@@ -233,7 +233,7 @@
   </div>
   <div class="journey-scene" aria-hidden="true">
     <div class="scene scene-wide" data-play="walk" data-stage="1600x400" data-fit="height" data-start="view">
-      <!-- what he strolls past: sparks and dots in the air, a resistor and an LED standing on the ground -->
+      <!-- what he hops past: sparks and dots in the air, a resistor and an LED standing on the ground, and his own shadow -->
       <svg class="scene-art" viewBox="0 0 1600 400" focusable="false">
         <g id="walk-sky">
         <g fill="#FFB020"><path class="tw" d="M218 58c3 17 9 23 26 26-17 3-23 9-26 26-3-17-9-23-26-26 17-3 23-9 26-26Z"/><path class="tw tw-b" d="M633 46c2 12 6 16 18 18-12 2-16 6-18 18-2-12-6-16-18-18 12-2 16-6 18-18Z"/><path class="tw tw-c" d="M1281 104c3 15 8 20 23 23-15 3-20 8-23 23-3-15-8-20-23-23 15-3 20-8 23-23Z"/><path class="tw" d="M1598 150c2 12 6 16 18 18-12 2-16 6-18 18-2-12-6-16-18-18 12-2 16-6 18-18Z"/><path class="tw tw-b" d="M962 30c2 10 5 14 15 16-10 2-13 6-15 16-2-10-5-14-15-16 10-2 13-6 15-16Z"/></g>
@@ -241,10 +241,10 @@
         <g fill="none" stroke="#58CC02" stroke-width="6" stroke-linecap="round"><path class="tw tw-b" d="M298 126h18M307 117v18"/><path class="tw" d="M895 100h22M906 89v22"/><path class="tw tw-c" d="M1420 190h18M1429 181v18"/></g>
         </g>
         <use href="#walk-sky" x="-1600"/><use href="#walk-sky" x="1600"/>
-        <ellipse class="shade" cx="250" cy="304" rx="52" ry="6"/><ellipse class="shade" cx="1330" cy="306" rx="42" ry="6"/>
-        <g stroke="#14213D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-          <g transform="translate(-156 -48)"><path d="M352 338h26M434 338h26" fill="none"/><rect x="378" y="323" width="56" height="30" rx="13" fill="#FBEFD2"/><path d="M393 325v26" stroke="#FFB020" stroke-width="7"/><path d="M406 324v28" stroke="#2EA8E6" stroke-width="7"/><path d="M419 325v26" stroke="#14213D" stroke-width="5"/></g>
-          <g transform="translate(538 -56)"><circle cx="792" cy="258" r="74" fill="#D9EEFA" stroke="none"/><path d="M764 300v-52a28 28 0 0 1 56 0v52Z" fill="#62C4F4"/><path d="M754 300h76M780 300v58M804 300v52l8 8" fill="none"/></g>
+        <g class="walk-props"><ellipse class="shade" cx="445" cy="304" rx="52" ry="6"/><ellipse class="shade" cx="1155" cy="306" rx="42" ry="6"/></g><ellipse class="shade walk-shade" cx="800" cy="360" rx="84" ry="10"/>
+        <g class="walk-props" stroke="#14213D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+          <g transform="translate(39 -48)"><path d="M352 338h26M434 338h26" fill="none"/><rect x="378" y="323" width="56" height="30" rx="13" fill="#FBEFD2"/><path d="M393 325v26" stroke="#FFB020" stroke-width="7"/><path d="M406 324v28" stroke="#2EA8E6" stroke-width="7"/><path d="M419 325v26" stroke="#14213D" stroke-width="5"/></g>
+          <g transform="translate(363 -56)"><circle cx="792" cy="258" r="74" fill="#D9EEFA" stroke="none"/><path d="M764 300v-52a28 28 0 0 1 56 0v52Z" fill="#62C4F4"/><path d="M754 300h76M780 300v58M804 300v52l8 8" fill="none"/></g>
         </g>
       </svg>
       <img src="assets/scene-205-walk.webp" alt="" width="3200" height="800" loading="lazy" decoding="async">
@@ -450,6 +450,6 @@
   <p class="footer-copyright">© 2026 Ohmie LLC. All rights reserved.</p>
 </footer>
 
-<script src="script.js?v=20261204a" defer onerror="document.documentElement.classList.remove('js','scenes')"></script>
+<script src="script.js?v=20261204b" defer onerror="document.documentElement.classList.remove('js','scenes')"></script>
 </body>
 </html>

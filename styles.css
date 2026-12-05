@@ -285,9 +285,11 @@ html.motion .sky { opacity: var(--sky, 0); }
 .journey-head { display: flex; flex-direction: column; align-items: center; gap: var(--s-8); }
 .journey-head h2, .final-head h2 { font-size: clamp(2.25rem, 1.25rem + 4.3vw, 4rem); line-height: 1.12; letter-spacing: -0.02em; max-width: 13em; }
 .journey-scene { --scene-h: 13.5rem; position: relative; height: var(--scene-h); margin-top: var(--s-12); }
-/* The walk's stage is as tall as its strip and sits in its middle, and Ohmie walks from one edge of the screen to
-   the other, however wide that is. The sparks behind him and his still picture are laid out the same way. */
+/* The walk's stage is as tall as its strip and sits in its middle, and Ohmie hops across what shows of it, however
+   wide that is. The sparks behind him and his still picture are laid out the same way. */
 .scene-wide > img, .scene-wide > .scene-art { inset: 0 auto 0 50%; width: auto; height: 100%; aspect-ratio: 1600 / 400; translate: -50% 0; overflow: visible; }
+/* a phone's strip is only as wide as his hops: the resistor and the LED would stand where he lands, so they stay away */
+@media (max-width: 39.99rem) { .walk-props { display: none; } }
 @media (min-width: 60rem) {
   .journey { padding-top: 8.75rem; }
   .journey-scene { --scene-h: min(26.2vw, 24rem); margin-top: var(--s-16); }

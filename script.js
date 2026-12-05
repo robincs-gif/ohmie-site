@@ -170,10 +170,10 @@
    Every .scene[data-play] is the app's own Ohmie: the Rive file the app ships for its lessons, copied byte for
    byte (FILE below), drawn into the scene's canvas. Nothing is redrawn or exported for the page. A scene's score
    (SCORES) says what he does over one round, by the second: which of the file's timelines play and when (his moves),
-   which way the camera looks at him (the file's views, mixed in by degree), when he blinks and talks, and where he
-   stands on the scene's stage. Each frame his pose is built from nothing: the file's rest pose, the view, his
-   breathing, then every move that is on at that moment. So any moment can be drawn without the ones before it, a
-   round can stop and go on again, and he never stands still.
+   when he blinks and talks, and where he stands on the scene's stage. He faces us the whole time: no spins, no turns
+   to the side. Each frame his pose is built from nothing: the file's rest pose, his breathing, then every move that
+   is on at that moment. So any moment can be drawn without the ones before it, a round can stop and go on again,
+   and he never stands still.
    A scene's stage is a box in its own units (data-stage="600x740") that sits in the scene's box the way data-fit
    says: all of it shows unless it is "height" (the stage is as tall as the box and sits in its middle, so a box
    wider than the stage shows what lies past its sides too: the walk and the ending). The scene's other art (its
@@ -217,82 +217,99 @@
     return much * Math.sin(u * Math.PI) * (1 - u * 0.5);
   }
 
+  /* Where the hop-along (the walk's scene) has him at second t: [x, how far off the ground, lean]. Four spots across
+     what shows of the strip; he crosses from each to the next while JumpForJoy has him in the air, comes up from
+     under the strip's edge at the start and drops back under it at the end. */
+  var HOPS = [2.6, 6.4, 9.0], SPOTS = [0.15, 0.385, 0.615, 0.85];
+  function hopAlong(t, L) {
+    var wide = L.x1 - L.x0, x = L.x0 + SPOTS[0] * wide, up = 0, lean = 0, i, u;
+    for (i = 0; i < HOPS.length; i++) {
+      u = clamp01((t - HOPS[i]) / 0.52);
+      x += (SPOTS[i + 1] - SPOTS[i]) * wide * smooth(u);
+      up += 120 * u * (1 - u);
+      lean += 6 * Math.sin(u * Math.PI);
+    }
+    return [x, up - 260 * (1 - ramp(t, 0, 0.14)) - 260 * ramp(t, 13.3, 13.5), lean];
+  }
+
   /* ---- the scores ----
-     round    seconds in one round. A multiple of 5, his breathing's length, so a round ends as it began.
+     round    seconds in one round
      intro    seconds played once before the first round (the hero's way out of the phone)
      moves    [start, timeline, options]: from, to (the part of the timeline to play, in its own seconds), speed,
-              hold (seconds on its last frame), loop (seconds to keep repeating it), fadeIn, fadeOut
-     views    [start, view, how much (0 to 1), seconds to turn]; a view of null turns him back to the front
+              back (played backwards), hold (seconds on its last frame), loop (seconds to keep repeating it),
+              fadeIn, fadeOut
      blinks   the seconds he blinks at;  talk  [from, to] spans his mouth moves
      stand    [x, y of his feet on the stage, size, lean in degrees, wider, taller], or a function of the second
+              and of the part of the stage that shows
      also     what else moves with him: called with the second and the scene
      still    the second its still picture shows */
   var SCORES = {
-    /* He jumps out of the phone and lands at its corner and waves. Then, round after round: a look about, a look at
-       the phone and a laugh, a wave, a spin, a wink toward the headline, a tilt of the head. */
+    /* He jumps out of the phone and lands at its corner and waves. Then, round after round: a wave with a spark, a
+       laugh, a jump for joy, a wink, a clap, a wave. */
     hero: {
-      intro: 2.5, round: 10, still: 1.52,
+      intro: 2.5, round: 7.8, still: 1.52,
       moves: [
         [0.08, 'HopIn', { from: 0.26 }], [1.0, 'Wave'],
-        [2.6, 'LookAround'], [5.2, 'Giggle'], [6.6, 'Wave'], [8.0, 'Spin'], [9.6, 'Cheer2'], [11.0, 'Shrug']
+        [2.6, 'ZapWave'], [4.0, 'Giggle'], [5.0, 'JumpForJoy'], [6.6, 'Cheer2'], [7.5, 'Clap'], [8.9, 'Wave']
       ],
-      views: [[4.7, 'ViewLeft', 0.85, 0.4], [6.2, null, 0, 0.35], [9.1, 'ViewRight', 0.8, 0.4], [10.6, null, 0, 0.35]],
-      blinks: [2.35, 7.88, 12.25],
+      blinks: [2.4, 4.85, 8.75],
       stand: function (t) {
-        var u = clamp01(t / 0.52), up = arc(t, 0, 0.52), q = land(t, 0.52, 0.16), grow = smooth(u);
+        var u = clamp01(t / 0.52), up = arc(t, 0, 0.52), q = land(t, 0.52, 0.16) + land(t, 5.72, 0.07), grow = smooth(u);
         return [300 + 192 * u, 610 + 102 * u - 150 * up, 0.3 + 0.54 * (1 - Math.pow(1 - u, 2.2)), -8 * (1 - grow), 1 + q, 1 - q];
       }
     },
-    /* He takes out his breadboard and works at it until it runs; the lamp beside him lights, he turns to it and
-       claps, cheers, dances. When the lamp goes dark he is startled, and gets back to work. */
+    /* He takes out his breadboard and works at it until it runs; the lamp beside him lights, and he claps, cheers,
+       dances, laughs and waves. When the lamp goes dark he is startled, and gets back to work. */
     fixes: {
-      round: 15, still: 5.5,
+      round: 15, still: 12.75,
       moves: [
-        [0.4, 'Tinker'], [5.0, 'Clap'], [6.8, 'Cheer'], [8.2, 'Dance', { loop: 4, fadeOut: 0.2 }], [13.75, 'Surprised']
+        [0.4, 'Tinker'], [4.6, 'Clap'], [6.0, 'Cheer'], [7.0, 'Dance', { loop: 4, fadeOut: 0.2 }], [11.4, 'Giggle'],
+        [12.4, 'Wave', { speed: 1.1 }], [13.75, 'Surprised']
       ],
-      views: [[4.5, 'ViewRight', 0.85, 0.4], [6.4, null, 0, 0.35], [13.5, 'ViewRight', 0.9, 0.3], [14.75, null, 0, 0.25]],
-      blinks: [4.3, 7.9, 12.6],
-      stand: function (t) { var q = land(t, 7.25, 0.08); return [222, 600, 1.72, 0, 1 + q, 1 - q]; },
+      blinks: [4.45, 11.25],
+      stand: function (t) { var q = land(t, 6.45, 0.08); return [222, 600, 1.72, 0, 1 + q, 1 - q]; },
       also: function (t, sc) {
         var on = ramp(t, 2.0, 2.25) * (1 - ramp(t, 13.5, 13.7));
         on *= 1 - 0.75 * (ramp(t, 13.05, 13.12) - ramp(t, 13.18, 13.26));   /* one flicker before it goes dark */
         setOpacity(sc, '.lamp-on', on);
       }
     },
-    /* The subjects pop up around him one after another and he follows them across; he thinks, has the idea, jumps
-       for joy, hums along while they sway, and they tuck away again. */
+    /* The subjects pop up around him one after another: he is surprised, claps, has a look, thinks, has the idea,
+       jumps for joy and hums along while they sway; then they tuck away again. */
     path: {
-      round: 15, still: 7.7,
-      moves: [[4.5, 'Think'], [7.0, 'Idea', { hold: 0.1 }], [8.15, 'JumpForJoy'], [9.75, 'Hum', { fadeOut: 0.2 }]],
-      views: [[0.5, 'ViewLeft', 0.85, 0.4], [1.75, null, 0, 0.5], [2.35, 'ViewRight', 0.85, 0.5], [3.9, null, 0, 0.4]],
-      blinks: [4.2, 9.6, 14.3],
-      stand: function (t) { var q = land(t, 9.02, 0.09); return [360, 676, 1.6, 0, 1 + q, 1 - q]; },
+      round: 15, still: 8.07,
+      moves: [
+        [0.5, 'Surprised'], [1.7, 'Clap'], [3.1, 'LookAround', { speed: 1.25 }], [4.9, 'Think'], [7.4, 'Idea', { hold: 0.1 }],
+        [8.55, 'JumpForJoy'], [10.1, 'Hum', { fadeOut: 0.2 }], [14.15, 'Giggle']
+      ],
+      blinks: [4.75, 10.0],
+      stand: function (t) { var q = land(t, 9.42, 0.09); return [360, 676, 1.6, 0, 1 + q, 1 - q]; },
       also: function (t, sc) {
         var tiles = part(sc, '.tile'), i, n = tiles.length;
         for (i = 0; i < n; i++) {
           var a = 0.55 + i * 0.55, pop = clamp01((t - a) / 0.32), away = ramp(t, 13.7 + i * 0.06, 14.1 + i * 0.06);
           var s = (pop < 1 ? 1 + 0.22 * Math.sin(pop * Math.PI) - (1 - pop) * (1 - pop) : 1) * (1 - away);
-          var hop = 20 * arc(t, 8.3 + i * 0.13, 8.8 + i * 0.13) + (t > 9.8 && t < 13.7 ? 5 * Math.sin((t - 9.8) * TAU / 2 + i * 0.9) * ramp(t, 9.8, 10.3) * (1 - ramp(t, 13.3, 13.7)) : 0);
+          var hop = 20 * arc(t, 8.7 + i * 0.13, 9.2 + i * 0.13) + (t > 10.2 && t < 13.7 ? 5 * Math.sin((t - 10.2) * TAU / 2 + i * 0.9) * ramp(t, 10.2, 10.7) * (1 - ramp(t, 13.3, 13.7)) : 0);
           tiles[i].style.transform = 'translateY(' + (-hop).toFixed(2) + 'px) scale(' + Math.max(0, s).toFixed(3) + ')';
         }
       }
     },
-    /* The app's own stroll: he walks in from the left, stops to wave, walks on, stops to look about, and walks off
-       to the right. How far that is depends on how much of the strip shows, so its round is planned from that. */
+    /* The hop-along: he pops up at the left of the strip and waves, hops across it in three jumps with a look about
+       and a laugh on the way, claps, waves goodbye and drops out of sight. Where he lands depends on how much of the
+       strip shows. */
     walk: {
-      breath: false, size: 1.28, ground: 356,
-      still: function (P) { return P.t1 + 0.47; },
-      plan: function (L) {
-        var size = this.size, pace = 2, wide = L.x1 - L.x0;
-        /* a leg of the walk: he sets off (14 of his units), walks n cycles of 34, and pulls up (14) */
-        var cycles = function (far) { return Math.max(2, Math.round((far / size - 28) / 34)); };
-        var a = cycles(0.3 * wide + 150), b = cycles(0.36 * wide), c = cycles(0.34 * wide + 170);
-        var far = function (n) { return (34 * n + 28) * size; };
-        var t1 = (a + 2) / pace, t2 = t1 + 1.4, t3 = t2 + (b + 2) / pace, t4 = t3 + 2.2, t5 = t4 + (c + 2) / pace;
-        var x0 = L.x0 + 0.3 * wide - far(a);
-        return { pace: pace, legs: [[0, t1, a, x0], [t2, t3, b, x0 + far(a)], [t4, t5, c, x0 + far(a) + far(b)]],
-                 stops: [[t1, t2, 'StrollNotice', x0 + far(a)], [t3, t4, 'StrollLook', x0 + far(a) + far(b)]],
-                 t1: t1, end: x0 + far(a) + far(b) + far(c), round: t5 + 0.8 };
+      round: 15, still: 1.35,
+      moves: [
+        [0, 'HopIn'], [1.0, 'Wave'], [2.4, 'JumpForJoy'], [4.0, 'LookAround'], [6.2, 'JumpForJoy'], [7.8, 'Giggle'],
+        [8.8, 'JumpForJoy'], [10.4, 'Clap'], [11.8, 'Wave'], [13.0, 'HopIn', { back: true, speed: 1.6, hold: 2 }]
+      ],
+      blinks: [3.85, 7.65, 10.25],
+      stand: function (t, L) { var p = hopAlong(t, L); return [p[0], 356 - p[1], 1.28, p[2]]; },
+      also: function (t, sc) {
+        var p = hopAlong(t, sc.L), there = ramp(t, 0.15, 0.45) * (1 - ramp(t, 13.05, 13.3)), small = 1 - Math.min(0.5, Math.max(0, p[1]) / 90);
+        part(sc, '.walk-shade').forEach(function (e) {
+          e.setAttribute('cx', p[0].toFixed(1)); e.setAttribute('rx', (84 * small).toFixed(1)); e.style.opacity = (there * small).toFixed(3);
+        });
       }
     },
     /* On the navy band: he powers up, points at the button and says so, winks, looks about, charges up and waves a
@@ -308,15 +325,14 @@
       stand: [310, 586, 2.15]
     },
     /* The ending: his bolt and eyes come up out of the wave and look about, he jumps right out, floats there a while
-       (a wave to us, a look at a star, a laugh, a little dance, a wave goodbye), and sinks back. */
+       (a wave to us, a laugh, a cheer, a little dance, a wave goodbye), and sinks back. */
     ending: {
       round: 15, still: 5.05,
       moves: [
-        [1.35, 'LookAround', { speed: 1.5 }], [2.85, 'Celebrate'], [4.7, 'StrollNotice'], [7.45, 'Giggle'],
-        [9.0, 'Dance', { loop: 2, fadeOut: 0.2 }], [11.8, 'Wave']
+        [1.35, 'LookAround', { speed: 1.5 }], [2.85, 'JumpForJoy'], [4.7, 'StrollNotice'], [6.4, 'Giggle'], [7.4, 'Cheer'],
+        [8.5, 'Dance', { loop: 3, fadeOut: 0.2 }], [11.8, 'Wave']
       ],
-      views: [[6.5, 'ViewRight', 0.85, 0.4], [8.5, null, 0, 0.35]],
-      blinks: [4.45, 8.75, 11.5],
+      blinks: [4.45, 6.25, 11.65],
       stand: function (t) {
         var y = through(t, [[0.8, 650], [1.4, 464], [2.6, 460], [2.86, 480]]);
         if (t > 2.86 && t <= 3.62) y = 480 + (394 - 480) * clamp01((t - 2.86) / 0.76) - 170 * arc(t, 2.86, 3.62);
@@ -326,24 +342,6 @@
       }
     }
   };
-  /* The walk's pose and place at second t, from its plan. The app's Stroll timeline has him set off between its
-     seconds 1 and 2, walk one cycle from 2 to 3 (and again to 4, to 5), and pull up between 5 and 6: a leg plays the
-     first, repeats the cycle, then plays the last, and the stage carries him on by a cycle's length each time. */
-  SCORES.walk.at = function (t, P) {
-    var i, size = this.size;
-    for (i = 0; i < P.legs.length; i++) {
-      var leg = P.legs[i], u = (t - leg[0]) * P.pace, n = leg[2];
-      if (t < leg[0] || t >= leg[1]) continue;
-      if (u < 1) return { x: leg[3], moves: [['Stroll', 1 + u, 1]] };
-      if (u < 1 + n) return { x: leg[3] + 34 * Math.floor(u - 1) * size, moves: [['Stroll', 2 + (u - 1) % 1, 1]] };
-      return { x: leg[3] + (34 * n - 102) * size, moves: [['Stroll', 5 + (u - 1 - n), 1]] };
-    }
-    for (i = 0; i < P.stops.length; i++) {
-      var stop = P.stops[i];
-      if (t >= stop[0] && t < stop[1]) return { x: stop[3], moves: [[stop[2], t - stop[0], 1]] };
-    }
-    return { x: P.end, moves: [['Stroll', 6, 1]] };      /* past the last leg: off the strip, until the round starts over */
-  };
 
   function part(sc, sel) { return sc.parts[sel] || (sc.parts[sel] = Array.prototype.slice.call(sc.el.querySelectorAll(sel))); }
   function setOpacity(sc, sel, v) { part(sc, sel).forEach(function (e) { e.style.opacity = v.toFixed(3); }); }
@@ -352,7 +350,7 @@
     var name = el.getAttribute('data-play'), dims = (el.getAttribute('data-stage') || '600x600').split('x');
     return { el: el, name: name, score: SCORES[name], canvas: el.querySelector('canvas'), stage: [parseFloat(dims[0]), parseFloat(dims[1])],
              fit: el.getAttribute('data-fit'), start: el.getAttribute('data-start') || 'view', parts: {},
-             made: false, loaded: false, started: false, inView: false, clock: 0, held: null, plan: null };
+             made: false, loaded: false, started: false, inView: false, clock: 0, breath: 0, held: null };
   }).filter(function (sc) { return sc.score && sc.canvas; });
 
   /* ---- the runtime and the file: fetched once, shared by every scene ---- */
@@ -377,8 +375,6 @@
   function namesOf(score) {
     var names = ['ViewFront', 'Rest', 'CostumeNone', 'Idle', 'Blink', 'TalkMouth'];
     (score.moves || []).forEach(function (m) { names.push(m[1]); });
-    (score.views || []).forEach(function (v) { if (v[1]) names.push(v[1]); });
-    if (score.plan) names.push('Stroll', 'StrollNotice', 'StrollLook');
     return names.filter(function (n, i) { return names.indexOf(n) === i; });
   }
 
@@ -413,11 +409,9 @@
     sc.k = k * dpr;
     sc.ox = (w - sc.stage[0] * k) / 2 * dpr; sc.oy = (h - sc.stage[1] * k) / 2 * dpr;
     sc.L = { x0: -sc.ox / sc.k, x1: (w * dpr - sc.ox) / sc.k };      /* the part of the stage that shows, in its own units */
-    sc.plan = sc.score.plan ? sc.score.plan(sc.L) : null;
     if (sc.loaded) { draw(sc, timeOf(sc)); rt.resolveAnimationFrame(); }
   }
 
-  function roundOf(sc) { return sc.plan ? sc.plan.round : sc.score.round; }
   function timeOf(sc) { return sc.held === null ? sc.clock : sc.held; }
 
   function put(sc, name, time, mix) {
@@ -426,30 +420,22 @@
     a.inst.apply(mix);
   }
 
-  /* One frame of a scene at second t. */
+  /* One frame of a scene at second t. His breathing runs on the scene's own clock and not on the round's, so a round
+     of any length ends as it began. */
   function draw(sc, t) {
-    var s = sc.score, by = sc.by, i, m, stroll = null;
+    var s = sc.score, by = sc.by, i, m;
     put(sc, 'ViewFront', 0, 1); put(sc, 'Rest', by.Rest.len, 1); put(sc, 'CostumeNone', by.CostumeNone.len, 1);
-    /* the camera: the view he is turning to comes in as the one he is leaving goes */
-    var views = s.views || [], vi = -1;
-    for (i = 0; i < views.length; i++) if (views[i][0] <= t) vi = i;
-    if (vi >= 0) {
-      var cur = views[vi], prev = vi > 0 ? views[vi - 1] : null, u = ramp(t, cur[0], cur[0] + (cur[3] || 0.35));
-      if (prev && prev[1] && prev[1] !== cur[1] && u < 1) put(sc, prev[1], 0, prev[2] * (1 - u));
-      if (cur[1]) put(sc, cur[1], 0, prev && prev[1] === cur[1] ? prev[2] + (cur[2] - prev[2]) * u : cur[2] * u);
-    }
-    if (s.breath !== false) put(sc, 'Idle', t % by.Idle.len, 1);
+    put(sc, 'Idle', (sc.held === null ? sc.breath : t) % by.Idle.len, 1);
     var moves = s.moves || [];
-    if (s.at) { stroll = s.at(t, sc.plan); moves = stroll.moves; }
     for (i = 0; i < moves.length; i++) {
       m = moves[i];
-      if (stroll) { put(sc, m[0], m[1], m[2]); continue; }
       var o = m[2] || {}, speed = o.speed || 1, from = o.from || 0, to = o.to || by[m[1]].len, len = to - from;
       var lt = (t - m[0]) * speed;
       if (lt < 0) continue;
       var mix = clamp01((t - m[0]) / (o.fadeIn || 0.05)), fade = o.fadeOut || 0.07, time, over;
       if (o.loop) { time = from + lt % len; over = t - m[0] - o.loop; }
       else { time = from + Math.min(lt, len); over = t - m[0] - len / speed - (o.hold || 0); }
+      if (o.back) time = to - (time - from);
       if (over > 0) mix *= 1 - smooth(clamp01(over / fade));
       if (mix > 0) put(sc, m[1], time, mix);
     }
@@ -462,7 +448,7 @@
     for (i = 0; i < talk.length; i++) if (t >= talk[i][0] && t < talk[i][1]) { put(sc, 'TalkMouth', t % by.TalkMouth.len, 1); break; }
     sc.ab.advance(0);
     /* where he stands: his feet at (x, y) on the stage, sized, leaning and squashed about them */
-    var p = stroll ? [stroll.x, s.ground, s.size] : typeof s.stand === 'function' ? s.stand(t, sc.L) : s.stand;
+    var p = typeof s.stand === 'function' ? s.stand(t, sc.L) : s.stand;
     var size = p[2] * sc.k, lean = (p[3] || 0) * Math.PI / 180, c = Math.cos(lean), n = Math.sin(lean);
     var sx = (p[4] || 1) * size, sy = (p[5] || 1) * size, fx = sc.ox + p[0] * sc.k, fy = sc.oy + p[1] * sc.k, r = sc.r;
     r.clear(); r.save();
@@ -489,8 +475,8 @@
       if (!sc.loaded || !sc.playing) return;
       busy = true;
       if (sc.held === null) {
-        sc.clock += dt;
-        var intro = sc.score.intro || 0, round = roundOf(sc);
+        sc.clock += dt; sc.breath += dt;
+        var intro = sc.score.intro || 0, round = sc.score.round;
         if (sc.clock >= intro + round) sc.clock -= round;
       }
       try { draw(sc, timeOf(sc)); } catch (e) { still(sc); }
@@ -541,7 +527,7 @@
       });
     },
     list: function () {
-      return scenes.map(function (sc) { return { name: sc.name, loaded: sc.loaded, intro: sc.score.intro || 0, round: sc.loaded ? roundOf(sc) : null, still: typeof sc.score.still === 'function' ? (sc.plan ? sc.score.still(sc.plan) : null) : sc.score.still, stage: sc.stage }; });
+      return scenes.map(function (sc) { return { name: sc.name, loaded: sc.loaded, intro: sc.score.intro || 0, round: sc.score.round, still: sc.score.still, stage: sc.stage }; });
     }
   };
 
