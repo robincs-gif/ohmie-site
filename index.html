@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#FBF9F1">
-  <script>(function (d) { d.classList.add('js'); if (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) d.classList.add('scenes'); })(document.documentElement);</script>
+  <script>(function (d) { d.classList.add('js'); if (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) d.classList.add('scenes'); if (/Android/i.test(navigator.userAgent)) d.classList.add('android'); })(document.documentElement);</script>
   <title>Ohmie: Learn Engineering</title>
   <meta name="description" content="Ohmie teaches engineering the way you'd learn a language: short, game-like lessons you actually solve, from electronics to calculus and AI. Live circuit sims, real problems, 3 minutes a day.">
 
@@ -35,7 +35,7 @@
 
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/nunito-latin-var.woff2" crossorigin>
 
-  <link rel="stylesheet" href="styles.css?v=20261204b">
+  <link rel="stylesheet" href="styles.css?v=20261204c">
 
   <!-- PostHog analytics — cookieless: memory-only persistence (no cookies or
        localStorage), no autocapture, no session recording. Pageviews, pageleaves,
@@ -102,9 +102,12 @@
         <a class="store-badge store-badge-xl" href="https://apps.apple.com/us/app/id6779694265" data-placement="hero_badge" aria-label="Download Ohmie on the App Store">
           <img src="assets/app-store-badge.svg" alt="" width="120" height="40">
         </a>
+        <!-- on an Android phone (html.android, set in the head) this takes the place of the two buttons above -->
+        <a class="btn btn-amber hero-android" href="#android" data-android="hero">Get Ohmie on Android first</a>
       </div>
       <p class="hero-proof"><span class="nowrap">4.6 <svg class="star" role="img" aria-label="out of 5 stars" width="16" height="16"><use href="#star"/></svg> on the App Store · 555 ratings</span><span class="hero-proof-dot"> · </span><span class="nowrap">80,000+ downloads</span></p>
       <p class="fine-print"><span data-price="yearly">Yearly starts with a free trial for eligible new subscribers.</span> <span class="nowrap">iPhone and iPad.</span></p>
+      <p class="fine-print hero-android-note">Ohmie is on iPhone and iPad today. Android is next.</p>
     </div>
   </div>
 </section>
@@ -399,6 +402,32 @@
   </div>
 </section>
 
+<!-- ============ 8b. ANDROID: the wait list. On an Android phone script.js moves this band up, right under the first screen. ============ -->
+<section class="android-band" id="android">
+  <div class="wrap">
+    <div class="android-card">
+      <img src="assets/ohmie-205.webp" alt="" class="android-ohmie" width="400" height="449" loading="lazy" decoding="async">
+      <div class="android-copy">
+        <h2>Get Ohmie on Android first.</h2>
+        <p class="android-lead">Ohmie for Android is being built. Leave your email and we'll invite you as soon as it's ready to try.</p>
+        <form class="android-form" id="androidForm" novalidate onsubmit="return false">
+          <label for="androidEmail">Your Google account email</label>
+          <input type="email" id="androidEmail" name="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@gmail.com" maxlength="254" required aria-describedby="androidEmailHint">
+          <p class="android-hint" id="androidEmailHint">The Google account on your Android phone, usually a Gmail. Google Play lets testers in by that account.</p>
+          <label for="androidName">First name <span class="android-opt">(optional)</span></label>
+          <input type="text" id="androidName" name="first_name" autocomplete="given-name" maxlength="60">
+          <label class="android-check"><input type="checkbox" id="androidTest" name="wants_test"><span>I'd like to try the early version. Testers get it first and agree to keep the app installed for two weeks.</span></label>
+          <button class="btn btn-amber" type="submit">Join the wait list</button>
+          <p class="android-note" id="androidNote" role="status" aria-live="polite"></p>
+          <p class="fine-print">By joining you agree to get emails from Ohmie about Ohmie on Android only: your invite and the launch. To leave the list, write to <a href="mailto:support@ohmie.io">support@ohmie.io</a>. <a href="privacy.html">Privacy Policy</a></p>
+        </form>
+        <p class="android-done" id="androidDone" tabindex="-1">You're on the list. We'll email you when Ohmie for Android is ready.</p>
+        <p class="android-nojs">To join the wait list, write to <a href="mailto:support@ohmie.io">support@ohmie.io</a> from your Google account and we'll add you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ============ 9. THE ENDING: the headline, the badge, and Ohmie, who peeks up, jumps out of the wave, stays a while, and sinks back, over and over ============ -->
 <section class="final" id="final">
   <div class="wrap final-head">
@@ -438,6 +467,7 @@
     <div class="footer-col">
       <h3>App</h3>
       <a href="https://apps.apple.com/us/app/id6779694265" data-placement="footer">Get Ohmie on the App Store</a>
+      <a href="#android" data-android="footer">Ohmie for Android: join the wait list</a>
       <a href="https://apps.apple.com/account/subscriptions" data-placement="footer_manage_subscription">Manage Subscription</a>
     </div>
     <div class="footer-col">
@@ -450,6 +480,6 @@
   <p class="footer-copyright">© 2026 Ohmie LLC. All rights reserved.</p>
 </footer>
 
-<script src="script.js?v=20261204b" defer onerror="document.documentElement.classList.remove('js','scenes')"></script>
+<script src="script.js?v=20261204c" defer onerror="document.documentElement.classList.remove('js','scenes')"></script>
 </body>
 </html>

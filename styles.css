@@ -378,6 +378,50 @@ html.motion .sky { opacity: var(--sky, 0); }
   .faq-list { margin-top: var(--s-8); }
 }
 
+/* ============ 8b. android: the wait list ============
+   One card: Ohmie beside a short form. For a visitor on an Android phone (html.android, set in the head) script.js
+   block 6 moves the band up under the first screen, and the hero's two buttons give way to one that leads here.
+   The form needs script.js to send anything, so it shows only under html.js; without it one line says how to join
+   by email. */
+.android-band { background: #fff; padding-block: var(--band) 0; }
+html.android .android-band { background: var(--base); padding-block: var(--s-6) var(--s-12); }
+.android-card { max-width: 46rem; margin-inline: auto; display: grid; grid-template-columns: 1fr; justify-items: center; gap: var(--s-4); background: var(--cream); border: 1px solid var(--hair); border-radius: var(--r-big); padding: var(--s-6) var(--s-4) var(--s-8); scroll-margin-top: 5rem; }
+.android-ohmie { width: 6.5rem; height: auto; }
+.android-copy { width: 100%; max-width: 26rem; }
+.android-copy h2 { font-size: clamp(1.5rem, 1.3rem + 1vw, 2rem); }
+.android-lead, .android-nojs { margin: var(--s-3) 0 0; text-align: center; color: var(--ink); text-wrap: balance; }
+.android-nojs { margin-top: var(--s-6); }
+.android-form, .android-done { display: none; }
+html.js .android-form { margin-top: var(--s-6); display: flex; flex-direction: column; }
+html.js .android-nojs { display: none; }
+.android-copy.is-done .android-form { display: none; }
+.android-form label { font-weight: 800; font-size: 0.9375rem; color: var(--navy); margin-bottom: var(--s-2); }
+.android-opt { font-weight: 600; color: var(--ink-mid); }
+.android-form input[type="email"], .android-form input[type="text"] { height: var(--control); border: 2px solid var(--stroke); border-radius: 14px; background: #fff; padding: 0 var(--s-4); font: inherit; font-size: 1rem; color: var(--ink); width: 100%; margin-bottom: var(--s-4); }
+.android-form input[type="email"]:focus-visible, .android-form input[type="text"]:focus-visible { outline: 3px solid var(--electric-dk); outline-offset: 1px; border-radius: 14px; }
+.android-form input[aria-invalid="true"] { border-color: var(--heart); }
+.android-hint { margin: calc(-1 * var(--s-2)) 0 var(--s-4); font-size: 0.875rem; line-height: 1.45; color: var(--ink-mid); }
+.android-form .android-check { display: flex; align-items: flex-start; gap: var(--s-3); font-weight: 600; color: var(--ink); line-height: 1.45; margin-bottom: var(--s-6); cursor: pointer; }
+.android-check input { flex: none; width: 1.375rem; height: 1.375rem; margin: 0.1rem 0 0; accent-color: var(--electric-dk); }
+.android-form .btn { width: 100%; border: 0; font-family: inherit; cursor: pointer; }
+.android-form .btn[disabled] { opacity: 0.6; cursor: default; }
+.android-note { min-height: 1.4em; margin: var(--s-3) 0 0; font-size: 0.9375rem; font-weight: 700; color: #B3261E; text-align: center; }   /* the one red text on the page: 6.1:1 on the card */
+.android-form .fine-print { text-align: center; }
+.android-copy.is-done .android-done { display: block; margin: var(--s-6) 0 0; padding: var(--s-4); border-radius: var(--r-card); background: #fff; border: 2px solid var(--leaf); color: var(--leaf-text); font-weight: 800; text-align: center; text-wrap: balance; }
+.android-done:focus { outline: none; }   /* it takes the focus when the form goes, so a screen reader reads it; it is not a control */
+.hero-cta .hero-android { display: none; }   /* after the hero's own .btn rules in this file, so it holds at every width */
+html.android .hero-cta .hero-android { display: inline-flex; }
+html.android .hero-cta > .store-badge, html.android .hero-cta > .btn:not(.hero-android) { display: none; }
+.hero-android-note { display: none; text-wrap: balance; }   /* the hero's small print for that visitor: where Ohmie is today, in place of the App Store's trial line */
+html.android .hero-android-note { display: block; }
+html.android .hero-copy > .fine-print:not(.hero-android-note) { display: none; }
+@media (min-width: 48rem) {
+  .android-card { grid-template-columns: auto 1fr; align-items: center; justify-items: start; gap: var(--s-8); padding: var(--s-8) var(--s-12); }
+  .android-ohmie { width: 9rem; }
+  .android-copy { max-width: none; }
+  .android-copy h2, .android-lead, .android-nojs, .android-form .fine-print { text-align: left; }
+}
+
 /* ============ 9. the ending: the headline, the badge, and Ohmie jumping out of the wave and sinking back ============
    The scene is as wide as the screen. Its two waves are the page's own: one behind Ohmie and one in front, each a
    quarter wider than the screen so it can slide by one wave's length for ever, and the front one runs straight into
