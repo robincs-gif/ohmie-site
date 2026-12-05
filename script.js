@@ -10,7 +10,7 @@
    3.  "New in" card: its notes collapse behind a <details> on phones only
    4.  Motion: a row's phone plays when its row scrolls in, then idles (styles.css "motion"); the sky fades in
        behind the walk
-   5.  Ohmie's scenes: Rive artboards in the page's art boxes */
+   5.  Ohmie's scenes: the app's own Ohmie file, played in the page's art boxes */
 
 (function () {
   'use strict';
@@ -167,191 +167,336 @@
 })();
 
 /* ---------- 5. Ohmie's scenes ----------
-   Every .scene[data-artboard] is one artboard of the Rive file drawn into the scene's canvas. With scenes on
-   (html.scenes) a scene's box is empty until it starts and then plays itself in (.is-live); its still picture is
-   what shows instead without scripts, under reduced motion, if the runtime or the file fails, or if the file
-   lacks that artboard (.is-still). data-fit says how the artboard sits in its canvas: all of it shows unless it is
-   "cover" (the canvas is filled, and what falls outside is cut: the walk) or "height" (the artboard is as tall as
-   the canvas, so on a wide screen what the scene draws past the artboard's sides shows too: the ending's wave).
-   data-start says what starts a scene:
-     load    the hero: with the page, at the moment its phone squashes (styles.css html.rv-burst)
-     view    a third of it on screen. What plays is either data-machine, a state machine that runs an intro once
-             and then loops, or data-replay, a timeline that is started again each time it ends (one that loops
-             by itself simply loops), with data-loop, if given, as a second timeline that keeps playing on top.
-             Either way Ohmie never stands still.
-             A scene can also bring its own file (data-src) and a script of moves: data-steps lists, by the
-             second, the triggers and switches of the file's view model to set off, over a round of data-round
-             seconds that repeats (the dark band: Ohmie from the app's own file powers up, points, winks, looks
-             around). The script runs on the page's animation frames, only while the scene plays, so the moves
-             stay in step with the file's state machine.
-     scroll  it follows the scroll bar: data-scrub names the timeline moved by the scene's place on the screen,
-             from its top entering to its bottom leaving (eased, about 0.4 s to settle, and back again on the way
-             up), data-loop the one that keeps playing on top
-   Scenes never take pointer events, and each pauses while it is off screen or the tab is hidden. The runtime
-   (about 95 KB of JS and 360 KB of wasm, gzipped) and the file are not in the first load: they are fetched after
-   the window load event, when the browser is idle. */
+   Every .scene[data-play] is the app's own Ohmie: the Rive file the app ships for its lessons, copied byte for
+   byte (FILE below), drawn into the scene's canvas. Nothing is redrawn or exported for the page. A scene's score
+   (SCORES) says what he does over one round, by the second: which of the file's timelines play and when (his moves),
+   which way the camera looks at him (the file's views, mixed in by degree), when he blinks and talks, and where he
+   stands on the scene's stage. Each frame his pose is built from nothing: the file's rest pose, the view, his
+   breathing, then every move that is on at that moment. So any moment can be drawn without the ones before it, a
+   round can stop and go on again, and he never stands still.
+   A scene's stage is a box in its own units (data-stage="600x740") that sits in the scene's box the way data-fit
+   says: all of it shows unless it is "height" (the stage is as tall as the box and sits in its middle, so a box
+   wider than the stage shows what lies past its sides too: the walk and the ending). The scene's other art (its
+   svg) is drawn in the same units, so Ohmie and the things around him stay together at every size.
+   With scenes on (html.scenes) a scene's canvas is empty until it starts and then plays (.is-live); its still
+   picture is what shows instead without scripts, under reduced motion, or if the runtime or the file fails
+   (.is-still). data-start says what starts a scene: "load" (the hero: with the page, at the moment its phone
+   squashes, styles.css html.rv-burst) or "view" (a third of it on screen). Scenes never take pointer events, and
+   each pauses while it is off screen or the tab is hidden. The runtime (about 95 KB of JS and 360 KB of wasm,
+   gzipped) and the file are not in the first load: they are fetched after the window load event, when the browser
+   is idle. */
 (function () {
   'use strict';
   var root = document.documentElement;
-  var els = Array.prototype.slice.call(document.querySelectorAll('.scene[data-artboard]'));
+  var els = Array.prototype.slice.call(document.querySelectorAll('.scene[data-play]'));
   if (!els.length || !root.classList.contains('scenes')) return;
-  /* A changed file gets a new name: a copy of the page cached before the change still finds the file it was written
-     for under the old one. */
-  var FILE = 'assets/rive/ohmie-site-2026-11-11c.riv';
+  /* The app's OhmicDuolingoApp/Rive/ohmie_lesson.riv as Ohmie 2.0.5 ships it. A changed file gets a new name: a copy
+     of the page cached before the change still finds the file it was written for under the old one. */
+  var FILE = 'assets/rive/ohmie-2.0.5.riv';
+  var FEET = [110, 250];        /* where his feet meet the ground on the file's 220 x 260 artboard */
+  var TAU = Math.PI * 2;
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function smooth(u) { return u * u * (3 - 2 * u); }
+  /* 0 before a, 1 after b, eased between */
+  function ramp(t, a, b) { return smooth(clamp01((t - a) / (b - a))); }
+  /* a value that goes through [time, value] points, eased from each one to the next */
+  function through(t, pts) {
+    if (t <= pts[0][0]) return pts[0][1];
+    for (var i = 1; i < pts.length; i++) {
+      if (t <= pts[i][0]) return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * ramp(t, pts[i - 1][0], pts[i][0]);
+    }
+    return pts[pts.length - 1][1];
+  }
+  /* a jump from a to b: 0 at both ends, 1 at the top, thrown and falling */
+  function arc(t, a, b) { var u = clamp01((t - a) / (b - a)); return 4 * u * (1 - u); }
+  /* the squash of a landing at time a: [wider, shorter] for about a third of a second */
+  function land(t, a, much) {
+    var u = (t - a) / 0.34;
+    if (u <= 0 || u >= 1) return 0;
+    return much * Math.sin(u * Math.PI) * (1 - u * 0.5);
+  }
+
+  /* ---- the scores ----
+     round    seconds in one round. A multiple of 5, his breathing's length, so a round ends as it began.
+     intro    seconds played once before the first round (the hero's way out of the phone)
+     moves    [start, timeline, options]: from, to (the part of the timeline to play, in its own seconds), speed,
+              hold (seconds on its last frame), loop (seconds to keep repeating it), fadeIn, fadeOut
+     views    [start, view, how much (0 to 1), seconds to turn]; a view of null turns him back to the front
+     blinks   the seconds he blinks at;  talk  [from, to] spans his mouth moves
+     stand    [x, y of his feet on the stage, size, lean in degrees, wider, taller], or a function of the second
+     also     what else moves with him: called with the second and the scene
+     still    the second its still picture shows */
+  var SCORES = {
+    /* He jumps out of the phone and lands at its corner and waves. Then, round after round: a look about, a look at
+       the phone and a laugh, a wave, a spin, a cheer toward the headline, a stretch, a tilt of the head. */
+    hero: {
+      intro: 2.5, round: 15, still: 1.52,
+      moves: [
+        [0.08, 'HopIn', { from: 0.26 }], [1.0, 'Wave'],
+        [2.9, 'LookAround'], [5.9, 'Giggle'], [7.6, 'Wave'], [9.2, 'Spin'], [11.2, 'Cheer2'], [12.9, 'Stretch', { fadeOut: 0.2 }],
+        [15.7, 'Shrug']
+      ],
+      views: [[5.2, 'ViewLeft', 0.85, 0.4], [7.2, null, 0, 0.35], [10.6, 'ViewRight', 0.8, 0.4], [12.5, null, 0, 0.35]],
+      blinks: [4.6, 9.0, 15.5, 17.1],
+      stand: function (t) {
+        var u = clamp01(t / 0.52), up = arc(t, 0, 0.52), q = land(t, 0.52, 0.16), grow = smooth(u);
+        return [300 + 192 * u, 610 + 102 * u - 150 * up, 0.3 + 0.54 * (1 - Math.pow(1 - u, 2.2)), -8 * (1 - grow), 1 + q, 1 - q];
+      }
+    },
+    /* He takes out his breadboard and works at it until it runs; the lamp beside him lights, he turns to it and
+       claps, cheers, dances. When the lamp goes dark he is startled, and gets back to work. */
+    fixes: {
+      round: 15, still: 5.5,
+      moves: [
+        [0.4, 'Tinker'], [5.0, 'Clap'], [6.8, 'Cheer'], [8.2, 'Dance', { loop: 4, fadeOut: 0.2 }], [13.75, 'Surprised']
+      ],
+      views: [[4.5, 'ViewRight', 0.85, 0.4], [6.4, null, 0, 0.35], [13.5, 'ViewRight', 0.9, 0.3], [14.75, null, 0, 0.25]],
+      blinks: [4.3, 7.9, 12.6],
+      stand: function (t) { var q = land(t, 7.25, 0.08); return [222, 600, 1.72, 0, 1 + q, 1 - q]; },
+      also: function (t, sc) {
+        var on = ramp(t, 2.0, 2.25) * (1 - ramp(t, 13.5, 13.7));
+        on *= 1 - 0.75 * (ramp(t, 13.05, 13.12) - ramp(t, 13.18, 13.26));   /* one flicker before it goes dark */
+        setOpacity(sc, '.lamp-on', on);
+      }
+    },
+    /* The subjects pop up around him one after another and he follows them across; he thinks, has the idea, jumps
+       for joy, hums along while they sway, and they tuck away again. */
+    path: {
+      round: 15, still: 7.7,
+      moves: [[4.5, 'Think'], [7.0, 'Idea', { hold: 0.1 }], [8.15, 'JumpForJoy'], [9.75, 'Hum', { fadeOut: 0.2 }]],
+      views: [[0.5, 'ViewLeft', 0.85, 0.4], [1.75, null, 0, 0.5], [2.35, 'ViewRight', 0.85, 0.5], [3.9, null, 0, 0.4]],
+      blinks: [4.2, 9.6, 14.3],
+      stand: function (t) { var q = land(t, 9.02, 0.09); return [360, 676, 1.6, 0, 1 + q, 1 - q]; },
+      also: function (t, sc) {
+        var tiles = part(sc, '.tile'), i, n = tiles.length;
+        for (i = 0; i < n; i++) {
+          var a = 0.55 + i * 0.55, pop = clamp01((t - a) / 0.32), away = ramp(t, 13.7 + i * 0.06, 14.1 + i * 0.06);
+          var s = (pop < 1 ? 1 + 0.22 * Math.sin(pop * Math.PI) - (1 - pop) * (1 - pop) : 1) * (1 - away);
+          var hop = 20 * arc(t, 8.3 + i * 0.13, 8.8 + i * 0.13) + (t > 9.8 && t < 13.7 ? 5 * Math.sin((t - 9.8) * TAU / 2 + i * 0.9) * ramp(t, 9.8, 10.3) * (1 - ramp(t, 13.3, 13.7)) : 0);
+          tiles[i].style.transform = 'translateY(' + (-hop).toFixed(2) + 'px) scale(' + Math.max(0, s).toFixed(3) + ')';
+        }
+      }
+    },
+    /* The app's own stroll: he walks in from the left, stops to wave, walks on, stops to look about, and walks off
+       to the right. How far that is depends on how much of the strip shows, so its round is planned from that. */
+    walk: {
+      breath: false, size: 1.28, ground: 356,
+      still: function (P) { return P.t1 + 0.47; },
+      plan: function (L) {
+        var size = this.size, pace = 2, wide = L.x1 - L.x0;
+        /* a leg of the walk: he sets off (14 of his units), walks n cycles of 34, and pulls up (14) */
+        var cycles = function (far) { return Math.max(2, Math.round((far / size - 28) / 34)); };
+        var a = cycles(0.3 * wide + 150), b = cycles(0.36 * wide), c = cycles(0.34 * wide + 170);
+        var far = function (n) { return (34 * n + 28) * size; };
+        var t1 = (a + 2) / pace, t2 = t1 + 1.4, t3 = t2 + (b + 2) / pace, t4 = t3 + 2.2, t5 = t4 + (c + 2) / pace;
+        var x0 = L.x0 + 0.3 * wide - far(a);
+        return { pace: pace, legs: [[0, t1, a, x0], [t2, t3, b, x0 + far(a)], [t4, t5, c, x0 + far(a) + far(b)]],
+                 stops: [[t1, t2, 'StrollNotice', x0 + far(a)], [t3, t4, 'StrollLook', x0 + far(a) + far(b)]],
+                 t1: t1, end: x0 + far(a) + far(b) + far(c), round: t5 + 0.8 };
+      }
+    },
+    /* On the navy band: he powers up, points at the button and says so, winks, looks about, charges up and waves a
+       spark at us. */
+    band: {
+      round: 10, still: 2.88,
+      moves: [
+        [0, 'PoweredUp', { loop: 2.2, fadeOut: 0.15 }], [2.3, 'Point', { hold: 1.5 }], [4.8, 'Encourage'],
+        [6.2, 'LookAround'], [8.35, 'Charged'], [9.07, 'ZapWave', { speed: 1.3 }]
+      ],
+      talk: [[2.95, 4.74]],
+      blinks: [6.05, 8.3],
+      stand: [310, 586, 2.15]
+    },
+    /* The ending: his bolt and eyes come up out of the wave and look about, he jumps right out, floats there a while
+       (a wave to us, a look at a star, a laugh, a little dance, a wave goodbye), and sinks back. */
+    ending: {
+      round: 15, still: 5.05,
+      moves: [
+        [1.35, 'LookAround', { speed: 1.5 }], [2.85, 'Celebrate'], [4.7, 'StrollNotice'], [7.45, 'Giggle'],
+        [9.0, 'Dance', { loop: 2, fadeOut: 0.2 }], [11.8, 'Wave']
+      ],
+      views: [[6.5, 'ViewRight', 0.85, 0.4], [8.5, null, 0, 0.35]],
+      blinks: [4.45, 8.75, 11.5],
+      stand: function (t) {
+        var y = through(t, [[0.8, 650], [1.4, 464], [2.6, 460], [2.86, 480]]);
+        if (t > 2.86 && t <= 3.62) y = 480 + (394 - 480) * clamp01((t - 2.86) / 0.76) - 170 * arc(t, 2.86, 3.62);
+        if (t > 3.62) y = through(t, [[3.62, 394], [3.8, 424], [4.15, 394], [13.2, 394], [14.1, 650]]);
+        var afloat = ramp(t, 4.0, 4.6) * (1 - ramp(t, 13.0, 13.4));
+        return [300, y + 5 * afloat * Math.sin(t * TAU / 2.5), 1.45, 3.2 * afloat * Math.sin(t * TAU / 3.75 + 1), 1, 1];
+      }
+    }
+  };
+  /* The walk's pose and place at second t, from its plan. The app's Stroll timeline has him set off between its
+     seconds 1 and 2, walk one cycle from 2 to 3 (and again to 4, to 5), and pull up between 5 and 6: a leg plays the
+     first, repeats the cycle, then plays the last, and the stage carries him on by a cycle's length each time. */
+  SCORES.walk.at = function (t, P) {
+    var i, size = this.size;
+    for (i = 0; i < P.legs.length; i++) {
+      var leg = P.legs[i], u = (t - leg[0]) * P.pace, n = leg[2];
+      if (t < leg[0] || t >= leg[1]) continue;
+      if (u < 1) return { x: leg[3], moves: [['Stroll', 1 + u, 1]] };
+      if (u < 1 + n) return { x: leg[3] + 34 * Math.floor(u - 1) * size, moves: [['Stroll', 2 + (u - 1) % 1, 1]] };
+      return { x: leg[3] + (34 * n - 102) * size, moves: [['Stroll', 5 + (u - 1 - n), 1]] };
+    }
+    for (i = 0; i < P.stops.length; i++) {
+      var stop = P.stops[i];
+      if (t >= stop[0] && t < stop[1]) return { x: stop[3], moves: [[stop[2], t - stop[0], 1]] };
+    }
+    return { x: P.end, moves: [['Stroll', 6, 1]] };      /* past the last leg: off the strip, until the round starts over */
+  };
+
+  function part(sc, sel) { return sc.parts[sel] || (sc.parts[sel] = Array.prototype.slice.call(sc.el.querySelectorAll(sel))); }
+  function setOpacity(sc, sel, v) { part(sc, sel).forEach(function (e) { e.style.opacity = v.toFixed(3); }); }
 
   var scenes = els.map(function (el) {
-    var sc = { el: el, canvas: el.querySelector('canvas'), artboard: el.getAttribute('data-artboard'),
-               machine: el.getAttribute('data-machine'), replay: el.getAttribute('data-replay'),
-               start: el.getAttribute('data-start') || 'view', fit: el.getAttribute('data-fit'),
-               scrub: el.getAttribute('data-scrub'), loop: el.getAttribute('data-loop'),
-               r: null, made: false, loaded: false, started: false, inView: false, p: 0, len: 0 };
-    sc.scrolled = sc.start === 'scroll';
-    sc.src = el.getAttribute('data-src');
-    sc.round = parseFloat(el.getAttribute('data-round')) || 0;
-    sc.steps = (el.getAttribute('data-steps') || '').split(',').map(function (s) {
-      var p = s.trim().split(/\s+/);
-      return p.length > 1 ? { at: parseFloat(p[0]), name: p[1], value: p[2] } : null;
-    }).filter(Boolean);
-    sc.clock = 0; sc.next = 0; sc.vmi = null;
-    /* the timelines this script plays by name: a scroll scene's loop, or a replayed timeline with its loop on top */
-    sc.names = sc.scrolled ? [sc.loop] : (sc.replay ? [sc.replay, sc.loop] : []);
-    sc.names = sc.names.filter(Boolean);
-    return sc;
-  });
+    var name = el.getAttribute('data-play'), dims = (el.getAttribute('data-stage') || '600x600').split('x');
+    return { el: el, name: name, score: SCORES[name], canvas: el.querySelector('canvas'), stage: [parseFloat(dims[0]), parseFloat(dims[1])],
+             fit: el.getAttribute('data-fit'), start: el.getAttribute('data-start') || 'view', parts: {},
+             made: false, loaded: false, started: false, inView: false, clock: 0, held: null, plan: null };
+  }).filter(function (sc) { return sc.score && sc.canvas; });
 
-  /* ---- the file: fetched once, shared by every scene ---- */
-  var file = null, low = null, fileState = 'waiting', queue = [];   /* waiting | ready | failed */
+  /* ---- the runtime and the file: fetched once, shared by every scene ---- */
+  var rt = null, file = null, fileState = 'waiting', queue = [];   /* waiting | ready | failed */
   function whenFile(fn) { if (fileState === 'waiting') queue.push(fn); else fn(); }
   function settle(state) {
     if (fileState !== 'waiting') return;
     fileState = state;
     queue.splice(0).forEach(function (fn) { fn(); });
   }
-  /* A timeline's length in seconds, or 0 if the file has no such artboard or timeline. */
-  function lengthOf(artboard, timeline) {
-    var ab = null, len = 0;
-    try {
-      ab = low.artboardByName(artboard);
-      if (ab && timeline) { var a = ab.animationByName(timeline); len = a ? a.duration / a.fps : 0; }
-      else if (ab) len = 1;
-    } catch (e) { len = 0; }
-    if (ab && ab.delete) ab.delete();
-    return len;
-  }
 
   /* A scene that cannot play shows its still picture (and whatever it was going to replace). */
   function still(sc) {
+    sc.loaded = false;
+    sc.el.classList.remove('is-live');
     sc.el.classList.add('is-still');
     var hide = sc.el.getAttribute('data-hide'), target = hide && document.querySelector(hide);
     if (target) target.style.visibility = 'visible';
   }
-  function layoutOf(sc) {
-    var fit = sc.fit === 'cover' ? rive.Fit.Cover : sc.fit === 'height' ? rive.Fit.FitHeight : rive.Fit.Contain;
-    return new rive.Layout({ fit: fit, alignment: rive.Alignment.Center });
+
+  /* The timelines a score names, and the ones every pose starts from. */
+  function namesOf(score) {
+    var names = ['ViewFront', 'Rest', 'CostumeNone', 'Idle', 'Blink', 'TalkMouth'];
+    (score.moves || []).forEach(function (m) { names.push(m[1]); });
+    (score.views || []).forEach(function (v) { if (v[1]) names.push(v[1]); });
+    if (score.plan) names.push('Stroll', 'StrollNotice', 'StrollLook');
+    return names.filter(function (n, i) { return names.indexOf(n) === i; });
   }
 
-  /* A scene with its own file: its state machine, bound to the file's view model so the script can set off its moves.
-     If the runtime or the shared file did not load, the page is on its stills, and so is this scene. */
-  function makeOwn(sc) {
-    if (fileState !== 'ready') { still(sc); return; }
-    try {
-      sc.r = new rive.Rive({
-        src: sc.src, canvas: sc.canvas, artboard: sc.artboard, stateMachine: sc.machine, autoplay: false, autoBind: true,
-        layout: layoutOf(sc),
-        onLoad: function () {
-          sc.r.resizeDrawingSurfaceToCanvas();
-          sc.vmi = sc.r.viewModelInstance;
-          if (sc.steps.length && !sc.vmi) { sc.r = null; still(sc); return; }
-          sc.loaded = true;
-          sync(sc);
-        },
-        onLoadError: function () { sc.r = null; still(sc); }
-      });
-    } catch (e) { sc.r = null; still(sc); }
-  }
-  /* Set off one step of a scene's script: a trigger, or a switch turned on or off. */
-  function fire(sc, step) {
-    try {
-      if (step.value) { var b = sc.vmi.boolean(step.name); if (b) b.value = step.value === 'on'; }
-      else { var g = sc.vmi.trigger(step.name); if (g) g.trigger(); }
-    } catch (e) {}
-  }
-
+  /* One artboard of the file for each scene, with the timelines its score plays, and a renderer on its canvas. */
   function make(sc) {
     whenFile(function () {
-      if (sc.src) { makeOwn(sc); return; }
-      var ok = fileState === 'ready' && lengthOf(sc.artboard, sc.scrolled ? sc.scrub : sc.replay) > 0;
-      if (!ok) { still(sc); return; }
-      if (sc.scrolled) sc.len = lengthOf(sc.artboard, sc.scrub);
+      if (fileState !== 'ready') { still(sc); return; }
       try {
-        sc.r = new rive.Rive({
-          riveFile: file, canvas: sc.canvas, artboard: sc.artboard, autoplay: false,
-          stateMachine: sc.names.length ? undefined : sc.machine,
-          animations: sc.names.length ? (sc.scrolled ? [sc.scrub] : []).concat(sc.names) : undefined,
-          layout: layoutOf(sc),
-          onLoad: function () {
-            sc.r.resizeDrawingSurfaceToCanvas();
-            sc.loaded = true;
-            if (sc.scrolled) { sc.started = true; sc.p = progressOf(sc); sc.r.scrub(sc.scrub, sc.p * sc.len); }
-            if (sc.burst) sc.burst();
-            /* a timeline with no loop of its own stops when it ends: start it again (sync plays it from the top) */
-            if (sc.replay) sc.r.on(rive.EventType.Stop, function () { sync(sc); });
-            sync(sc);
-          },
-          onLoadError: function () { sc.r = null; still(sc); }
+        sc.ab = file.artboardByName('Ohmie');
+        sc.by = {};
+        namesOf(sc.score).forEach(function (n) {
+          var a = sc.ab.animationByName(n);
+          if (!a) throw new Error('no timeline ' + n);
+          sc.by[n] = { inst: new rt.LinearAnimationInstance(a, sc.ab), len: a.duration / a.fps };
         });
-      } catch (e) { sc.r = null; still(sc); }
+        sc.canvas.getContext('2d');     /* the 2d context has to be there before the renderer is made */
+        sc.r = rt.makeRenderer(sc.canvas);
+        sc.loaded = true;
+        fitScene(sc);
+        if (sc.burst) sc.burst();
+        sync(sc);
+      } catch (e) { still(sc); }
     });
+  }
+
+  /* The canvas has the box's size in device pixels (two a point at most), and the stage is laid into it. */
+  function fitScene(sc) {
+    var w = sc.el.clientWidth, h = sc.el.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!w || !h) return;
+    var k = sc.fit === 'height' ? h / sc.stage[1] : Math.min(w / sc.stage[0], h / sc.stage[1]);
+    sc.canvas.width = Math.round(w * dpr); sc.canvas.height = Math.round(h * dpr);
+    sc.k = k * dpr;
+    sc.ox = (w - sc.stage[0] * k) / 2 * dpr; sc.oy = (h - sc.stage[1] * k) / 2 * dpr;
+    sc.L = { x0: -sc.ox / sc.k, x1: (w * dpr - sc.ox) / sc.k };      /* the part of the stage that shows, in its own units */
+    sc.plan = sc.score.plan ? sc.score.plan(sc.L) : null;
+    if (sc.loaded) { draw(sc, timeOf(sc)); rt.resolveAnimationFrame(); }
+  }
+
+  function roundOf(sc) { return sc.plan ? sc.plan.round : sc.score.round; }
+  function timeOf(sc) { return sc.held === null ? sc.clock : sc.held; }
+
+  function put(sc, name, time, mix) {
+    var a = sc.by[name];
+    a.inst.time = time < 0 ? 0 : time > a.len ? a.len : time;
+    a.inst.apply(mix);
+  }
+
+  /* One frame of a scene at second t. */
+  function draw(sc, t) {
+    var s = sc.score, by = sc.by, i, m, stroll = null;
+    put(sc, 'ViewFront', 0, 1); put(sc, 'Rest', by.Rest.len, 1); put(sc, 'CostumeNone', by.CostumeNone.len, 1);
+    /* the camera: the view he is turning to comes in as the one he is leaving goes */
+    var views = s.views || [], vi = -1;
+    for (i = 0; i < views.length; i++) if (views[i][0] <= t) vi = i;
+    if (vi >= 0) {
+      var cur = views[vi], prev = vi > 0 ? views[vi - 1] : null, u = ramp(t, cur[0], cur[0] + (cur[3] || 0.35));
+      if (prev && prev[1] && prev[1] !== cur[1] && u < 1) put(sc, prev[1], 0, prev[2] * (1 - u));
+      if (cur[1]) put(sc, cur[1], 0, prev && prev[1] === cur[1] ? prev[2] + (cur[2] - prev[2]) * u : cur[2] * u);
+    }
+    if (s.breath !== false) put(sc, 'Idle', t % by.Idle.len, 1);
+    var moves = s.moves || [];
+    if (s.at) { stroll = s.at(t, sc.plan); moves = stroll.moves; }
+    for (i = 0; i < moves.length; i++) {
+      m = moves[i];
+      if (stroll) { put(sc, m[0], m[1], m[2]); continue; }
+      var o = m[2] || {}, speed = o.speed || 1, from = o.from || 0, to = o.to || by[m[1]].len, len = to - from;
+      var lt = (t - m[0]) * speed;
+      if (lt < 0) continue;
+      var mix = clamp01((t - m[0]) / (o.fadeIn || 0.05)), fade = o.fadeOut || 0.07, time, over;
+      if (o.loop) { time = from + lt % len; over = t - m[0] - o.loop; }
+      else { time = from + Math.min(lt, len); over = t - m[0] - len / speed - (o.hold || 0); }
+      if (over > 0) mix *= 1 - smooth(clamp01(over / fade));
+      if (mix > 0) put(sc, m[1], time, mix);
+    }
+    var blinks = s.blinks || [];
+    for (i = 0; i < blinks.length; i++) {
+      var bt = t - blinks[i];
+      if (bt >= 0 && bt <= by.Blink.len + 0.02) put(sc, 'Blink', bt, 1);
+    }
+    var talk = s.talk || [];
+    for (i = 0; i < talk.length; i++) if (t >= talk[i][0] && t < talk[i][1]) { put(sc, 'TalkMouth', t % by.TalkMouth.len, 1); break; }
+    sc.ab.advance(0);
+    /* where he stands: his feet at (x, y) on the stage, sized, leaning and squashed about them */
+    var p = stroll ? [stroll.x, s.ground, s.size] : typeof s.stand === 'function' ? s.stand(t, sc.L) : s.stand;
+    var size = p[2] * sc.k, lean = (p[3] || 0) * Math.PI / 180, c = Math.cos(lean), n = Math.sin(lean);
+    var sx = (p[4] || 1) * size, sy = (p[5] || 1) * size, fx = sc.ox + p[0] * sc.k, fy = sc.oy + p[1] * sc.k, r = sc.r;
+    r.clear(); r.save();
+    r.transform(c * sx, n * sx, -n * sy, c * sy, fx - (c * sx * FEET[0] - n * sy * FEET[1]), fy - (n * sx * FEET[0] + c * sy * FEET[1]));
+    sc.ab.draw(r);
+    r.restore(); r.flush();
+    if (s.also) s.also(t, sc);
   }
 
   /* Play or pause a scene to match what the visitor can see. A scene shows from the moment it first plays. */
   function sync(sc) {
     if (!sc.loaded) return;
-    var run = sc.inView && !document.hidden && sc.started;
-    if (run) sc.el.classList.add('is-live');
-    var what = sc.names.length ? sc.names : sc.machine;
-    if (what) { if (run) sc.r.play(what); else sc.r.pause(what); }
-    if (run && (sc.scrolled || sc.steps.length)) wake();
+    sc.playing = sc.inView && !document.hidden && sc.started;
+    if (sc.playing) { if (!sc.el.classList.contains('is-live')) { draw(sc, timeOf(sc)); rt.resolveAnimationFrame(); sc.el.classList.add('is-live'); } wake(); }
   }
 
-  /* ---- the scroll scenes: 0 to 1 from where the scene sits on the screen, eased ---- */
-  function progressOf(sc) {
-    var r = sc.el.getBoundingClientRect(), vh = window.innerHeight;
-    return Math.max(0, Math.min(1, (vh - r.top) / (vh + r.height)));
-  }
+  /* ---- the clock: one loop for every scene that is playing; a scene's clock moves only while it plays ---- */
   var ticking = false, last = 0;
   function wake() { if (!ticking) { ticking = true; last = 0; requestAnimationFrame(tick); } }
   function tick(now) {
-    var raw = (now - (last || now)) / 1000, dt = Math.min(0.1, raw); last = now;
-    var k = 1 - Math.exp(-dt / 0.13), busy = false;
+    var dt = Math.min(0.1, (now - (last || now)) / 1000), busy = false;
+    last = now;
     scenes.forEach(function (sc) {
-      if (sc.steps.length) {
-        /* a scripted scene: its clock moves only while it plays, a quarter second at most per frame */
-        if (!sc.loaded || !sc.started || !sc.inView || document.hidden || !sc.r.isPlaying) return;
-        busy = true;
-        sc.clock += Math.min(raw, 0.25);
-        if (sc.clock >= sc.round) { sc.clock -= sc.round; sc.next = 0; }
-        while (sc.next < sc.steps.length && sc.steps[sc.next].at <= sc.clock) fire(sc, sc.steps[sc.next++]);
-        return;
-      }
-      if (!sc.scrolled || !sc.loaded || !sc.inView || document.hidden) return;
+      if (!sc.loaded || !sc.playing) return;
       busy = true;
-      var target = progressOf(sc), was = sc.p;
-      sc.p += (target - sc.p) * k;
-      if (Math.abs(target - sc.p) < 0.0005) sc.p = target;
-      if (sc.p !== was) sc.r.scrub(sc.scrub, sc.p * sc.len);
+      if (sc.held === null) {
+        sc.clock += dt;
+        var intro = sc.score.intro || 0, round = roundOf(sc);
+        if (sc.clock >= intro + round) sc.clock -= round;
+      }
+      try { draw(sc, timeOf(sc)); } catch (e) { still(sc); }
     });
-    if (busy) requestAnimationFrame(tick); else ticking = false;
-  }
-
-  /* The drawing surface follows the scene's box. Giving a canvas a new size empties it, and the runtime draws again
-     at once only when no frame is waiting, which a playing scene always has: so the waiting frame is dropped first
-     and the scene is drawn into its new size before the browser paints. A window dragged wider or narrower never
-     shows a hole where a scene is. */
-  function refit(sc) {
-    sc.r.stopRendering();
-    sc.r.resizeDrawingSurfaceToCanvas();
-    sc.r.startRendering();
+    if (busy) { rt.resolveAnimationFrame(); requestAnimationFrame(tick); } else ticking = false;
   }
 
   /* ---- watching ---- */
@@ -377,25 +522,48 @@
       };
       setTimeout(function () { sc.due = true; sc.burst(); }, Math.max(0, 1500 - performance.now()));
     }
-    if ('ResizeObserver' in window) new ResizeObserver(function () { if (sc.r && sc.loaded) refit(sc); }).observe(sc.el);
+    /* Giving a canvas a new size empties it: the scene is drawn into its new size at once, before the browser paints,
+       so a window dragged wider or narrower never shows a hole where a scene is. */
+    if ('ResizeObserver' in window) new ResizeObserver(function () { if (sc.loaded) fitScene(sc); }).observe(sc.el);
   });
   document.addEventListener('visibilitychange', function () { scenes.forEach(sync); });
-  window.addEventListener('scroll', function () { if (!ticking && scenes.some(function (sc) { return (sc.scrolled || sc.steps.length) && sc.inView && sc.loaded; })) wake(); }, { passive: true });
+
+  /* For filming and for checks: ohmieScenes.at('band', 3.3) holds that scene at that second, at('band', null) lets
+     it run again; list() names the scenes with their rounds once they are made. */
+  window.ohmieScenes = {
+    at: function (name, t) {
+      scenes.forEach(function (sc) {
+        if (sc.name !== name || !sc.loaded) return;
+        sc.held = t === null || t === undefined ? null : t;
+        sc.started = true;
+        draw(sc, timeOf(sc)); rt.resolveAnimationFrame();
+        sc.el.classList.add('is-live');
+        sync(sc);
+      });
+    },
+    list: function () {
+      return scenes.map(function (sc) { return { name: sc.name, loaded: sc.loaded, intro: sc.score.intro || 0, round: sc.loaded ? roundOf(sc) : null, still: typeof sc.score.still === 'function' ? (sc.plan ? sc.score.still(sc.plan) : null) : sc.score.still, stage: sc.stage }; });
+    }
+  };
 
   /* ---- loading: the runtime, then the file ---- */
   function fail() { settle('failed'); }
   function load() {
-    if (typeof rive === 'undefined' || !rive.RiveFile) { fail(); return; }
-    if (rive.RuntimeLoader) rive.RuntimeLoader.setWasmUrl('assets/vendor/rive/rive.wasm');
-    /* Some scenes play timelines by name, and the walk's is moved by hand to follow the scroll: both deprecated in
-       the next major runtime, fine in the vendored one. */
-    if (rive.Rive) rive.Rive.suppressDeprecationWarnings = ['names-array', 'animation-names', 'animations-param', 'scrub'];
+    if (typeof rive === 'undefined' || !rive.RuntimeLoader || !rive.RuntimeLoader.awaitInstance) { fail(); return; }
     try {
-      file = new rive.RiveFile({ src: FILE,
-        onLoad: function () { low = file.getInstance(); settle(low ? 'ready' : 'failed'); },
-        onLoadError: fail });
-      var p = file.init();
-      if (p && p.catch) p.catch(fail);
+      rive.RuntimeLoader.setWasmUrl('assets/vendor/rive/rive.wasm');
+      rive.RuntimeLoader.awaitInstance().then(function (runtime) {
+        rt = runtime;
+        return fetch(FILE);
+      }).then(function (res) {
+        if (!res.ok) throw new Error('file');
+        return res.arrayBuffer();
+      }).then(function (buf) {
+        return rt.load(new Uint8Array(buf));
+      }).then(function (f) {
+        file = f;
+        settle(file ? 'ready' : 'failed');
+      }).catch(fail);
     } catch (e) { fail(); }
   }
   function inject() {
