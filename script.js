@@ -229,16 +229,15 @@
      still    the second its still picture shows */
   var SCORES = {
     /* He jumps out of the phone and lands at its corner and waves. Then, round after round: a look about, a look at
-       the phone and a laugh, a wave, a spin, a cheer toward the headline, a stretch, a tilt of the head. */
+       the phone and a laugh, a wave, a spin, a wink toward the headline, a tilt of the head. */
     hero: {
-      intro: 2.5, round: 15, still: 1.52,
+      intro: 2.5, round: 10, still: 1.52,
       moves: [
         [0.08, 'HopIn', { from: 0.26 }], [1.0, 'Wave'],
-        [2.9, 'LookAround'], [5.9, 'Giggle'], [7.6, 'Wave'], [9.2, 'Spin'], [11.2, 'Cheer2'], [12.9, 'Stretch', { fadeOut: 0.2 }],
-        [15.7, 'Shrug']
+        [2.6, 'LookAround'], [5.2, 'Giggle'], [6.6, 'Wave'], [8.0, 'Spin'], [9.6, 'Cheer2'], [11.0, 'Shrug']
       ],
-      views: [[5.2, 'ViewLeft', 0.85, 0.4], [7.2, null, 0, 0.35], [10.6, 'ViewRight', 0.8, 0.4], [12.5, null, 0, 0.35]],
-      blinks: [4.6, 9.0, 15.5, 17.1],
+      views: [[4.7, 'ViewLeft', 0.85, 0.4], [6.2, null, 0, 0.35], [9.1, 'ViewRight', 0.8, 0.4], [10.6, null, 0, 0.35]],
+      blinks: [2.35, 7.88, 12.25],
       stand: function (t) {
         var u = clamp01(t / 0.52), up = arc(t, 0, 0.52), q = land(t, 0.52, 0.16), grow = smooth(u);
         return [300 + 192 * u, 610 + 102 * u - 150 * up, 0.3 + 0.54 * (1 - Math.pow(1 - u, 2.2)), -8 * (1 - grow), 1 + q, 1 - q];
